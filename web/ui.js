@@ -1,0 +1,36 @@
+// Small helpers shared by the page's panels.
+
+export const $ = (id) => document.getElementById(id);
+
+// Escape text from the device (or anywhere not written in this code) before it goes in HTML.
+export const esc = (text) => String(text).replace(/[&<>"']/g,
+  (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+
+// A target or pulse width in quarter-µs, as µs.
+export const us = (q) => (q / 4).toFixed(q % 4 ? 2 : 0) + " µs";
+
+// Append to the log at the bottom of the page.
+export function log(msg) {
+  const el = $("log");
+  el.textContent += msg + "\n";
+  el.scrollTop = el.scrollHeight;
+}
+
+// Show a result in the status strip below the title bar (and in the log), so it isn't missed:
+// green for a success, red for an error, plain otherwise. The box flashes on each change.
+export function report(msg, { error = false, ok = false } = {}) {
+  log(msg);
+  const el = $("status");
+  el.textContent = msg;
+  el.classList.toggle("bad", error);
+  el.classList.toggle("ok", ok && !error);
+  el.classList.remove("flash");
+  void el.offsetWidth;          // restart the flash animation
+  el.classList.add("flash");
+}
+
+// A table from header labels and rows of cells. Cells are HTML: escape anything not built here.
+export function table(headers, rows, { id = "" } = {}) {
+  return `<table${id ? ` id="${id}"` : ""}><tr>` + headers.map(h => `<th>${h}</th>`).join("") + "</tr>" +
+    rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("") + "</table>";
+}
