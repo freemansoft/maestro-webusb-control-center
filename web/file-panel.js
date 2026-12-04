@@ -4,14 +4,18 @@
 import { parseSettingsFile, serializeSettingsFile, settingsFromMaestro, settingsToMaestro } from "./settings-file.js";
 import { SERIAL_MODES } from "./maestro.js";
 import { loadExtras, saveExtras } from "./extras.js";
-import { $, esc, table, report, download } from "./ui.js";
+import { $, esc, table, report, download, help } from "./ui.js";
 
 export function render() {
-  return '<h3>Settings file</h3><p class="note">Pololu Maestro Control Center settings files (XML). ' +
-    "The Maestro doesn't store channel names, sequences or the script's source, so this browser " +
-    "keeps them: an export includes the sequences on the Sequences tab, and the names and script " +
-    "from the last import. Importing never uploads or starts a script.</p>" +
-    '<p><button id="file-export">Export settings file</button> ' +
+  return "<h3>Settings file</h3>" +
+    help("About settings files", '<p class="note">These are Pololu Maestro Control Center settings files (XML). ' +
+      "<b>Export</b> saves the Maestro's settings. <b>Import</b> shows every setting the file would change " +
+      "and writes nothing until you click <b>Apply to Maestro</b>.</p>" +
+      "<p class=\"note\">The Maestro doesn't store channel names, sequences or the script's source, so this " +
+      "browser keeps them: an export includes the sequences on the Sequences tab, and the names and script " +
+      "from the last import. Importing never uploads or starts a script.</p>") +
+    '<p class="button-row"><button id="file-export" title="Save the Maestro\'s settings as a Control Center settings file">' +
+    'Export settings file</button> ' +
     '<label class="file-pick">Import settings file <input type="file" id="file-import" accept=".txt,.xml,text/xml,text/plain"></label></p>' +
     '<div id="file-preview"></div>';
 }

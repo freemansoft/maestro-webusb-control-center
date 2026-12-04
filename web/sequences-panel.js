@@ -7,7 +7,7 @@
 // imported settings file's sequences go, so settings file exports include them.
 
 import { targetLimits, clamp, isOutputHigh } from "./maestro.js";
-import { $, esc, table, log, report, download } from "./ui.js";
+import { $, esc, table, log, report, download, help } from "./ui.js";
 import { loadExtras, saveExtras } from "./extras.js";
 import { SequencePlayer } from "./sequence-player.js";
 import {
@@ -115,6 +115,19 @@ export function render() {
     "Playback stops if you close or reload this page, disconnect, unplug the Maestro or the computer " +
     "sleeps, and the Maestro won't play a sequence when it starts up. Running a sequence on the " +
     "Maestro by itself needs it turned into a script, and Pololu's script compiler isn't open source.</div>" +
+    help("How to make a sequence",
+      '<p class="note">Set the servos and outputs with the sliders and buttons on the <b>Status</b> tab, then ' +
+      "click <b>Add current as frame</b>: it adds the Maestro's current targets as a new frame at the end. " +
+      "Repeat for each position, and set each frame's <b>Duration</b>: how long to wait after sending it.</p>" +
+      '<p class="note">In a frame, a servo\'s value is its position in µs, between the channel\'s stored min ' +
+      "and max (shown in the column heading), or 0 for off. A value outside that range is set to the nearest " +
+      "limit. An output is low (0) or high (1). Input channels are not sent.</p>" +
+      '<p class="note"><b>Go</b> sends one frame now; <b>Use current</b> replaces a frame\'s targets with the ' +
+      "Maestro's current ones; the arrows reorder frames. <b>Play</b> sends each frame in turn, once or in a " +
+      "loop, and <b>Stop</b> leaves each channel at its last target.</p>" +
+      '<p class="note">Sequences are kept in this browser for this Maestro. <b>Save sequences to file</b> and ' +
+      "<b>Load sequences from file</b> move them between browsers and computers; loading also takes the " +
+      "sequences from a Control Center settings file, and settings file exports include them.</p>") +
     '<div id="seq-root"></div>';
 }
 
@@ -137,7 +150,7 @@ export function update(c) { vars = c.vars; }
 
 function channelHeader(c, names) {
   return `Ch ${c.ch}` + (names[c.ch] ? ` <span class="channel-name">${esc(names[c.ch])}</span>` : "") +
-    `<br><span class="channel-name">${c.mode === "Servo" ? `Servo, ${targetLimits(c).map(q => q / 4).join("–")} µs` : c.mode}</span>`;
+    `<br><span class="channel-name">${c.mode === "Servo" ? `Servo<br>${targetLimits(c).map(q => q / 4).join("–")} µs` : c.mode}</span>`;
 }
 
 // One frame's cell for a channel: µs for a Servo (0 = off), low/high for an Output, and the
@@ -192,9 +205,8 @@ function draw() {
           `<button class="small" id="seq-del${i}" aria-label="Delete frame ${i + 1}">Delete</button>`,
         ]), { id: "seq-frames" })
       : "<p>This sequence has no frames.</p>";
-    html += '<p><button id="seq-add">Add current as frame</button> <span class="note">adds the Maestro\'s current ' +
-      "targets as a new frame at the end. Set them with the sliders and output buttons on the Status tab, or with " +
-      "a frame's <b>Go</b>. A servo turned off is added as 0 (off).</span></p>";
+    html += '<div class="button-row"><button id="seq-add" title="Add the Maestro\'s current targets as a new frame ' +
+      'at the end">Add current as frame</button></div>';
   }
   root.innerHTML = html;
   // Mark the rows so the playing frame can be highlighted without redrawing.

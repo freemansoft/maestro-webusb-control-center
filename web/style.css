@@ -30,7 +30,9 @@ header {
 }
 header h1 { margin: 0; font-size: 1.4rem; font-weight: 600; letter-spacing: .01em; }
 
-main { max-width: 64rem; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+/* The page uses the window's width, aligned with the header; text keeps its own max-width
+   (.note) so lines stay readable. */
+main { padding: 1.5rem 2rem 3rem; }
 
 h2 { color: var(--blue-900); margin: 1.75rem 0 .5rem; font-size: 1.25rem; }
 h3 {
@@ -71,9 +73,12 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--blue-
 input[type=range] { width: min(22rem, 40vw); accent-color: var(--blue-600); }
 input[type=checkbox] { accent-color: var(--blue-600); width: 1rem; height: 1rem; }
 
+/* A table wider than the window scrolls sideways in its own box (ui.js table()), so the page
+   itself never needs scrolling sideways and nothing is cut off. */
+.table-wrap { max-width: 100%; overflow-x: auto; margin: .5rem 0 1.25rem; padding-bottom: 2px; }
 table {
   border-collapse: collapse;
-  margin: .5rem 0 1.25rem;
+  margin: 0;
   background: #fff;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -96,10 +101,9 @@ pre {
   font-size: 12px;
 }
 
-/* Narrow windows: let wide tables scroll sideways instead of overflowing. */
+/* Narrow windows: less padding. */
 @media (max-width: 700px) {
   header, main { padding-left: 1rem; padding-right: 1rem; }
-  table { display: block; max-width: 100%; overflow-x: auto; }
 }
 
 /* Folding help text, closed by default. */
@@ -206,7 +210,7 @@ input[type=number]:invalid { border-color: var(--bad); background: #fdf0ef; }
   margin: .5rem 0 1rem;
   max-width: 52rem;
 }
-.seq-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; }
+.seq-bar, .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; }
 .seq-player { margin-top: 1rem; }
 #seq-now { color: #14532d; font-weight: 600; }
 #seq-name { width: 12rem; }

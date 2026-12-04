@@ -29,6 +29,10 @@ export function report(msg, { error = false, ok = false } = {}) {
   el.classList.add("flash");
 }
 
+// Help text folded under a summary line, closed until clicked, so buttons get their own row
+// instead of following a paragraph. html is HTML: escape anything not built here.
+export const help = (summary, html) => `<details class="help"><summary>${summary}</summary>${html}</details>`;
+
 // Hand the user a text file to save, as the browser's download.
 export function download(text, filename, type = "application/xml") {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -38,7 +42,8 @@ export function download(text, filename, type = "application/xml") {
 }
 
 // A table from header labels and rows of cells. Cells are HTML: escape anything not built here.
+// It sits in a box that scrolls sideways when the table is wider than the window.
 export function table(headers, rows, { id = "" } = {}) {
-  return `<table${id ? ` id="${id}"` : ""}><tr>` + headers.map(h => `<th>${h}</th>`).join("") + "</tr>" +
-    rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("") + "</table>";
+  return `<div class="table-wrap"><table${id ? ` id="${id}"` : ""}><tr>` + headers.map(h => `<th>${h}</th>`).join("") + "</tr>" +
+    rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("") + "</table></div>";
 }

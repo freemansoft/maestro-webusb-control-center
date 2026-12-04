@@ -2,7 +2,7 @@
 // These send targets only (SET_TARGET); they never change stored settings.
 
 import { targetLimits, clamp, isOutputHigh } from "./maestro.js";
-import { $, us, table, log } from "./ui.js";
+import { $, us, table, log, help } from "./ui.js";
 
 // An Output's level, as low (0) or high (1) rather than off and on: which level is "off"
 // depends on what is wired to the pin.
@@ -28,9 +28,12 @@ export function render({ settings }) {
   const last = settings.channels.length - 1;
   let html = "<h3>Servo control</h3>";
   html += !servos.length ? "<p>No channel is in Servo mode.</p>"
-    : `<p class="note">Channels are numbered as on the board, 0 to ${last}. Turning a channel on sends ` +
-      "its slider's target; turning it off sends target 0, which stops the pulses so the servo goes limp. " +
-      '<button id="alloff">All off</button></p>' +
+    : help("About servo control", `<p class="note">Channels are numbered as on the board, 0 to ${last}. ` +
+        "Turning a channel <b>On</b> sends its slider's target; turning it off sends target 0, which stops " +
+        "the pulses so the servo goes limp. <b>All off</b> turns every servo off. Each slider stays inside " +
+        "the channel's stored min and max, and follows the Maestro's target when a sequence is playing.</p>") +
+      '<div class="button-row"><button id="alloff" title="Turn every servo off: target 0 stops the pulses, ' +
+        'so the servos go limp">All off</button></div>' +
       table(["Ch", "On", "Target", "", ""], servos.map((c) => {
         const [lo, hi] = targetLimits(c);
         return [c.ch,
@@ -38,7 +41,7 @@ export function render({ settings }) {
           `<input type="range" id="sl${c.ch}" min="${lo}" max="${hi}" step="4" value="${clamp(c.neutral, lo, hi)}" ` +
             `aria-label="Channel ${c.ch} target" disabled>`,
           `<span id="val${c.ch}"></span>`,
-          `<button id="neutral${c.ch}" disabled>Neutral</button>`];
+          `<button id="center${c.ch}" disabled>Neutral</button>`];
       }));
   if (outputs.length)
     html += "<h3>Outputs</h3>" + table(["Ch", "State", "", ""], outputs.map(({ ch }) => [
@@ -52,7 +55,7 @@ export function wire({ maestro, settings, vars }) {
   const servos = channelsIn(settings, "Servo");
   for (const c of servos) {
     const ch = c.ch, [lo, hi] = targetLimits(c);
-    const en = $(`en${ch}`), sl = $(`sl${ch}`), val = $(`val${ch}`), nb = $(`neutral${ch}`);
+    const en = $(`en${ch}`), sl = $(`sl${ch}`), val = $(`val${ch}`), nb = $(`center${ch}`);
     const show = () => { val.textContent = en.checked ? us(+sl.value) : `off (${us(+sl.value)})`; };
     sl.dataset.lo = lo; sl.dataset.hi = hi;
     const { target } = vars.channels[ch];
@@ -96,7 +99,7 @@ export function update({ settings, vars }) {
     if (on === en.checked && (!on || +sl.value === clamp(target, +sl.dataset.lo, +sl.dataset.hi))) continue;
     en.checked = on;
     if (on) sl.value = clamp(target, +sl.dataset.lo, +sl.dataset.hi);
-    sl.disabled = $(`neutral${ch}`).disabled = !on;
+    sl.disabled = $(`center${ch}`).disabled = !on;
     $(`val${ch}`).textContent = on ? us(+sl.value) : `off (${us(+sl.value)})`;
   }
 }
