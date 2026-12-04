@@ -57,7 +57,7 @@ button {
 button:hover:not(:disabled) { background: var(--blue-700); border-color: var(--blue-700); }
 button:disabled { background: #d5dfeb; border-color: #d5dfeb; color: #8193a8; cursor: default; }
 
-input[type=number], select {
+input[type=number], input[type=text], select {
   font: inherit;
   padding: .25rem .4rem;
   border: 1px solid var(--line);
@@ -151,3 +151,67 @@ input[type=number]:invalid { border-color: var(--bad); background: #fdf0ef; }
   margin-bottom: 1rem;
 }
 .import-preview ul { margin: .25rem 0 .75rem; }
+
+/* Connect buttons and the connected Maestro, above the tabs. */
+.connect-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+#device-id { color: var(--muted); margin-left: .5rem; }
+#support { margin: .4rem 0 1rem; }
+
+/* Tabs. */
+[role=tablist] {
+  display: flex;
+  gap: .25rem;
+  border-bottom: 2px solid var(--line);
+  margin-bottom: .5rem;
+}
+[role=tab] {
+  background: transparent;
+  color: var(--blue-700);
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding: .5rem 1.2rem;
+  margin-bottom: -2px;
+  font-weight: 600;
+}
+[role=tab]:hover:not(:disabled) { background: var(--blue-100); border-color: transparent; color: var(--blue-900); }
+[role=tab][aria-selected=true] {
+  background: #fff;
+  color: var(--blue-900);
+  border-color: var(--line);
+  border-bottom: 2px solid #fff;
+}
+[role=tabpanel] > .note:first-child { margin-top: 1rem; }
+
+/* "playing" on the Sequences tab while a sequence plays, so it's seen from the other tabs. */
+.tab-badge {
+  display: none;
+  margin-left: .35rem;
+  padding: 0 .45rem;
+  border-radius: 999px;
+  background: #1e8e4f;
+  color: #fff;
+  font-size: .75em;
+  font-weight: 600;
+}
+#tab-sequences.is-playing .tab-badge { display: inline-block; }
+
+/* Sequences. */
+.callout {
+  background: #fff8e1;
+  border: 1px solid #f1d27a;
+  border-left: 4px solid #d9a400;
+  border-radius: var(--radius);
+  padding: .6rem 1rem;
+  margin: .5rem 0 1rem;
+  max-width: 52rem;
+}
+.seq-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; }
+.seq-player { margin-top: 1rem; }
+#seq-now { color: #14532d; font-weight: 600; }
+#seq-name { width: 12rem; }
+#seq-frames input[type=text] { width: 8rem; }
+#seq-frames input.target { width: 5.5rem; }
+#seq-frames th { vertical-align: bottom; }
+#seq-frames tr.playing td { background: #e3f4ea; }
+button.small { padding: .15rem .5rem; font-size: .9em; }

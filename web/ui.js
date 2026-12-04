@@ -29,6 +29,14 @@ export function report(msg, { error = false, ok = false } = {}) {
   el.classList.add("flash");
 }
 
+// Hand the user a text file to save, as the browser's download.
+export function download(text, filename, type = "application/xml") {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // A table from header labels and rows of cells. Cells are HTML: escape anything not built here.
 export function table(headers, rows, { id = "" } = {}) {
   return `<table${id ? ` id="${id}"` : ""}><tr>` + headers.map(h => `<th>${h}</th>`).join("") + "</tr>" +

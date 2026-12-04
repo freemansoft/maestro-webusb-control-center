@@ -1,9 +1,11 @@
-// The page: connecting, one shared status poll, and saving. Each panel draws one part:
-//   device-panel.js    the Maestro's identity and device settings, with Save
-//   file-panel.js      settings file export and import
-//   channels-panel.js  stored channel settings, with Save
-//   controls-panel.js  servo sliders and output buttons
-//   status-panel.js    live status
+// The page: connecting, the tabs, one shared status poll, and saving. Each panel draws one
+// part of a tab:
+//   Status     controls-panel.js   servo sliders and output buttons
+//              status-panel.js     live status (the log is in index.html)
+//   Sequences  sequences-panel.js  sequences, played from this page
+//   Settings   device-panel.js     the Maestro's identity and device settings, with Save
+//              file-panel.js       settings file export and import
+//              channels-panel.js   stored channel settings, with Save
 // A panel has render(ctx) → HTML, wire(ctx), and optionally update(ctx) after each poll,
 // where ctx is {maestro, settings, vars, save}.
 
@@ -14,8 +16,17 @@ import * as filePanel from "./file-panel.js";
 import * as channelsPanel from "./channels-panel.js";
 import * as controlsPanel from "./controls-panel.js";
 import * as statusPanel from "./status-panel.js";
+import * as sequencesPanel from "./sequences-panel.js";
+import { setupTabs } from "./tabs.js";
 
-const PANELS = [devicePanel, filePanel, channelsPanel, controlsPanel, statusPanel];
+// Each tab's panels, in the order they're drawn.
+const TABS = {
+  status: [controlsPanel, statusPanel],
+  sequences: [sequencesPanel],
+  settings: [devicePanel, filePanel, channelsPanel],
+};
+const PANELS = Object.values(TABS).flat();
+const PANEL_BOXES = Object.keys(TABS).map(tab => `out-${tab}`);
 const POLL_MS = 250;
 
 let session = null;   // {maestro, settings, stopWatching} while connected
@@ -29,7 +40,8 @@ const context = (vars) => ({ maestro: session.maestro, settings: session.setting
 async function refresh(drafts = new Map()) {
   const s = session;
   if (!s.maestro.model.supported) {
-    $("out").innerHTML = `<h2>${esc(s.maestro.model.name)}</h2><p>Serial number <b>${esc(s.maestro.serialNumber)}</b></p>` +
+    showPlaceholders(`${esc(s.maestro.model.name)} is not decoded yet.`);
+    $("out-status").innerHTML = `<h2>${esc(s.maestro.model.name)}</h2><p>Serial number <b>${esc(s.maestro.serialNumber)}</b></p>` +
       `<p class="bad">${esc(s.maestro.model.name)} is not decoded yet; only the Micro Maestro 6 is.</p>`;
     return;
   }
@@ -37,7 +49,7 @@ async function refresh(drafts = new Map()) {
   const vars = await s.maestro.getVariables();
   if (session !== s) return;          // disconnected while reading
   const ctx = context(vars);
-  $("out").innerHTML = PANELS.map(p => p.render(ctx)).join("");
+  for (const [tab, panels] of Object.entries(TABS)) $(`out-${tab}`).innerHTML = panels.map(p => p.render(ctx)).join("");
   for (const p of PANELS) p.wire(ctx);
   channelsPanel.restore(drafts);
   startPolling();
@@ -49,7 +61,8 @@ async function refreshOrOfferRetry(drafts) {
     await refresh(drafts);
   } catch (e) {
     report(`reading the Maestro failed: ${e.message ?? e}`, { error: true });
-    $("out").innerHTML = '<p class="bad">Couldn\'t read the Maestro\'s settings. ' +
+    showPlaceholders("Couldn't read the Maestro's settings; see the Status tab.");
+    $("out-status").innerHTML = '<p class="bad">Couldn\'t read the Maestro\'s settings. ' +
       '<button id="retry">Try again</button></p>';
     $("retry").onclick = () => refreshOrOfferRetry();
   }
@@ -59,9 +72,11 @@ async function refreshOrOfferRetry(drafts) {
 
 // Run a save, then redraw from the board, keeping unsaved edits in the other channel rows
 // unless keepEdits is false (a settings file replaces every row). The page, including
-// Disconnect, is locked while it runs.
+// Disconnect, is locked while it runs. A playing sequence is stopped first: saving
+// reinitializes the Maestro, which turns every servo off.
 async function save(describe, ch, operation, { keepEdits = true } = {}) {
   const s = session;
+  sequencesPanel.stopPlayback();
   stopPolling();
   const drafts = keepEdits ? channelsPanel.snapshot(ch) : new Map();
   setLocked(true);
@@ -76,7 +91,8 @@ async function save(describe, ch, operation, { keepEdits = true } = {}) {
 }
 
 function setLocked(locked) {
-  document.querySelectorAll("#out button, #out input, #out select").forEach(el => { if (locked) el.disabled = true; });
+  const controls = PANEL_BOXES.map(id => `#${id} button, #${id} input, #${id} select`).join(", ");
+  document.querySelectorAll(controls).forEach(el => { if (locked) el.disabled = true; });
   $("disconnect").disabled = locked || !session;
 }
 
@@ -120,6 +136,7 @@ function schedulePoll() {
 // Close the device and reset the page. Safe to call more than once.
 async function teardown(reason) {
   const s = session;
+  sequencesPanel.stopPlayback();
   stopPolling();
   session = null;
   if (s) {
@@ -130,12 +147,20 @@ async function teardown(reason) {
       log(`closing failed: ${e.message ?? e}`);
     }
   }
-  $("out").innerHTML = "";
+  showPlaceholders();
+  $("device-id").textContent = "";
   $("connect").disabled = false;
   $("disconnect").disabled = true;
   report(reason || "Not connected");
 }
 
+// What each tab shows while there's nothing to draw.
+function showPlaceholders(why = "Not connected. Click <b>Connect to Maestro</b> above.") {
+  for (const id of PANEL_BOXES) $(id).innerHTML = `<p class="note">${why}</p>`;
+}
+
+setupTabs($("tabs"));
+showPlaceholders();
 const problem = webUsbProblem();
 $("support").innerHTML = problem ? `<span class="bad">${esc(problem)}</span>` : "WebUSB is available in this browser.";
 $("connect").disabled = !!problem;
@@ -152,6 +177,7 @@ $("connect").onclick = async () => {
   }
   session = { maestro, settings: null, stopWatching: watchUnplug(maestro, () => teardown("The Maestro was unplugged.")) };
   $("disconnect").disabled = false;
+  $("device-id").textContent = `${maestro.model.name} · serial ${maestro.serialNumber} · firmware ${maestro.firmware}`;
   report(`connected to ${maestro.model.name}, serial ${maestro.serialNumber}`, { ok: true });
   await refreshOrOfferRetry();
 };

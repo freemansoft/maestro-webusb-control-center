@@ -4,9 +4,10 @@
 // The format follows Pololu's USB SDK (Maestro/Usc/ConfigurationFile.cs): XML with a
 // <UscSettings version="1"> root. Channel values are in the SDK's units (quarter-µs, speed
 // 0–3968). The file also carries things the Maestro doesn't store: channel names,
-// sequences, and the script's source.
+// sequences (read and written by sequence-file.js), and the script's source.
 
 import { channelToSdkUnits, channelFromSdkUnits, spbrgToBps, bpsToSpbrg } from "./maestro.js";
+import { readSequences, sequencesXml } from "./sequence-file.js";
 
 // Serial modes in stored order, as the file names them.
 const SERIAL_MODES = ["USB_DUAL_PORT", "USB_CHAINED", "UART_DETECT_BAUD_RATE", "UART_FIXED_BAUD_RATE"];
@@ -112,16 +113,7 @@ export function parseSettingsFile(text) {
   }
 
   const sequencesEl = [...root.children].find(e => e.tagName === "Sequences");
-  for (const seq of sequencesEl ? [...sequencesEl.children].filter(e => e.tagName === "Sequence") : []) {
-    settings.sequences.push({
-      name: seq.getAttribute("name") ?? `Sequence ${settings.sequences.length + 1}`,
-      frames: [...seq.children].filter(e => e.tagName === "Frame").map((f, i) => ({
-        name: f.getAttribute("name") ?? `Frame ${i + 1}`,
-        duration: number(f.getAttribute("duration"), "Frame duration", 0xffff) ?? 500,
-        targets: f.textContent.trim().split(/\s+/).filter(Boolean).map(Number),
-      })),
-    });
-  }
+  if (sequencesEl) settings.sequences = readSequences(sequencesEl, warnings);
 
   const scriptEl = [...root.children].find(e => e.tagName === "Script");
   if (scriptEl) {
@@ -163,17 +155,7 @@ export function serializeSettingsFile(s, { periodMs } = {}) {
       `neutral="${c.neutral}" range="${c.range}" />`);
   });
   lines.push("  </Channels>");
-  if (!s.sequences.length) lines.push("  <Sequences />");
-  else {
-    lines.push("  <Sequences>");
-    for (const seq of s.sequences) {
-      lines.push(`    <Sequence name="${escapeXml(seq.name)}">`);
-      for (const f of seq.frames)
-        lines.push(`      <Frame name="${escapeXml(f.name)}" duration="${f.duration}">${f.targets.join(" ")}</Frame>`);
-      lines.push("    </Sequence>");
-    }
-    lines.push("  </Sequences>");
-  }
+  lines.push(...sequencesXml(s.sequences));
   lines.push(`  <Script ScriptDone="${s.scriptDone}">${escapeXml(s.script)}</Script>`);
   lines.push("</UscSettings>");
   return lines.join("\r\n") + "\r\n";

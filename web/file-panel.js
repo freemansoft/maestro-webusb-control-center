@@ -4,13 +4,13 @@
 import { parseSettingsFile, serializeSettingsFile, settingsFromMaestro, settingsToMaestro } from "./settings-file.js";
 import { SERIAL_MODES } from "./maestro.js";
 import { loadExtras, saveExtras } from "./extras.js";
-import { $, esc, table, report } from "./ui.js";
+import { $, esc, table, report, download } from "./ui.js";
 
 export function render() {
   return '<h3>Settings file</h3><p class="note">Pololu Maestro Control Center settings files (XML). ' +
-    "The Maestro doesn't store channel names, sequences or the script's source, so an export " +
-    "includes them only if this browser has them from an earlier import. Importing never uploads " +
-    "or starts a script.</p>" +
+    "The Maestro doesn't store channel names, sequences or the script's source, so this browser " +
+    "keeps them: an export includes the sequences on the Sequences tab, and the names and script " +
+    "from the last import. Importing never uploads or starts a script.</p>" +
     '<p><button id="file-export">Export settings file</button> ' +
     '<label class="file-pick">Import settings file <input type="file" id="file-import" accept=".txt,.xml,text/xml,text/plain"></label></p>' +
     '<div id="file-preview"></div>';
@@ -33,13 +33,6 @@ function differences(a, b) {
     for (const k of keys) if (ca[k] !== cb[k]) rows.push([`Channel ${ch} ${k}`, ca[k] ?? "", cb[k] ?? ""]);
   });
   return rows;
-}
-
-function download(text, filename) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/xml" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function wire({ maestro, save }) {
@@ -78,7 +71,11 @@ export function wire({ maestro, save }) {
       ? `<p class="${cls}"><b>${title}</b></p><ul class="${cls}">` + items.map(i => `<li>${esc(i)}</li>`).join("") + "</ul>" : "";
     const changes = differences(current, s);
     const ignored = [];
-    if (s.sequences.length) ignored.push(`${s.sequences.length} sequence(s): kept in this browser for export, not used here.`);
+    const have = current.sequences.length;
+    if (s.sequences.length || have)
+      ignored.push(s.sequences.length
+        ? `${s.sequences.length} sequence(s): they replace the ${have} on the Sequences tab.`
+        : `The file has no sequences, so applying it removes the ${have} on the Sequences tab.`);
     if (s.script.trim()) ignored.push("A script: kept in this browser for export, but not uploaded (that needs the script compiler).");
     if (s.scriptDone !== current.scriptDone)
       ignored.push(`ScriptDone=${s.scriptDone}: not applied, so applying this file never starts or stops a script.`);

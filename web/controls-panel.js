@@ -17,6 +17,12 @@ function sendTarget(maestro, ch, quarterUs) {
 
 const channelsIn = (settings, mode) => settings.channels.filter(c => c.mode === mode);
 
+// When each channel's slider or On box was last touched here. Status reads that start before
+// a touch can still carry the old target, so a slider follows the Maestro's targets (from a
+// playing sequence, say) only once it has been left alone for a moment.
+const touched = new Map();
+const LEAVE_ALONE_MS = 1000;
+
 export function render({ settings }) {
   const servos = channelsIn(settings, "Servo"), outputs = channelsIn(settings, "Output");
   const last = settings.channels.length - 1;
@@ -48,16 +54,18 @@ export function wire({ maestro, settings, vars }) {
     const ch = c.ch, [lo, hi] = targetLimits(c);
     const en = $(`en${ch}`), sl = $(`sl${ch}`), val = $(`val${ch}`), nb = $(`neutral${ch}`);
     const show = () => { val.textContent = en.checked ? us(+sl.value) : `off (${us(+sl.value)})`; };
+    sl.dataset.lo = lo; sl.dataset.hi = hi;
     const { target } = vars.channels[ch];
     if (target) { en.checked = true; sl.value = clamp(target, lo, hi); }
     sl.disabled = nb.disabled = !en.checked;
     show();
     en.onchange = () => {
+      touched.set(ch, performance.now());
       sl.disabled = nb.disabled = !en.checked;
       sendTarget(maestro, ch, en.checked ? +sl.value : 0);
       show();
     };
-    sl.oninput = () => { sendTarget(maestro, ch, +sl.value); show(); };
+    sl.oninput = () => { touched.set(ch, performance.now()); sendTarget(maestro, ch, +sl.value); show(); };
     nb.onclick = () => { sl.value = clamp(c.neutral, lo, hi); sl.oninput(); };
   }
   if (servos.length) $("alloff").onclick = () => {
@@ -76,7 +84,19 @@ export function wire({ maestro, settings, vars }) {
   update({ settings, vars });
 }
 
-// Show each Output's level from the latest status read.
+// Show each Output's level from the latest status read, and move each servo's slider and On
+// box to its current target unless it is being used.
 export function update({ settings, vars }) {
   for (const c of channelsIn(settings, "Output")) $(`ostate${c.ch}`).textContent = outputLevel(vars.channels[c.ch].target);
+  for (const { ch } of channelsIn(settings, "Servo")) {
+    const en = $(`en${ch}`), sl = $(`sl${ch}`);
+    if (!en || performance.now() - (touched.get(ch) ?? -Infinity) < LEAVE_ALONE_MS) continue;
+    const { target } = vars.channels[ch];
+    const on = target !== 0;
+    if (on === en.checked && (!on || +sl.value === clamp(target, +sl.dataset.lo, +sl.dataset.hi))) continue;
+    en.checked = on;
+    if (on) sl.value = clamp(target, +sl.dataset.lo, +sl.dataset.hi);
+    sl.disabled = $(`neutral${ch}`).disabled = !on;
+    $(`val${ch}`).textContent = on ? us(+sl.value) : `off (${us(+sl.value)})`;
+  }
 }

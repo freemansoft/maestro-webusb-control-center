@@ -10,15 +10,35 @@
 <header><h1>Maestro WebUSB Control Center</h1></header>
 <div id="status" role="status" aria-live="polite">Not connected</div>
 <main>
-<p class="note">This page writes to the Maestro only when you ask. Targets (SET_TARGET 0x85): servo
-sliders you turn on, and output Low/High buttons, always inside the channel's stored min and max.
-Stored settings (SET_PARAMETER 0x82, then REINITIALIZE 0x90): a channel's mode and settings, when
-you click that channel's <b>Save</b>. It changes no other stored setting.</p>
-<p id="support"></p>
-<p><button id="connect">Connect to Maestro</button> <button id="disconnect" disabled>Disconnect</button></p>
-<div id="out"></div>
-<h2>Log</h2>
+<div class="connect-bar">
+<button id="connect">Connect to Maestro</button> <button id="disconnect" disabled>Disconnect</button>
+<span id="device-id"></span>
+</div>
+<p id="support" class="note"></p>
+
+<div role="tablist" aria-label="Sections" id="tabs">
+<button role="tab" id="tab-status" aria-controls="panel-status">Status</button>
+<button role="tab" id="tab-sequences" aria-controls="panel-sequences">Sequences <span class="tab-badge">playing</span></button>
+<button role="tab" id="tab-settings" aria-controls="panel-settings">Settings</button>
+</div>
+
+<!-- Each tab's panels are drawn into its .panels box by app.js. -->
+<section role="tabpanel" id="panel-status" aria-labelledby="tab-status" hidden>
+<div class="panels" id="out-status"></div>
+<h3>Log</h3>
 <pre id="log" role="log"></pre>
+</section>
+
+<section role="tabpanel" id="panel-sequences" aria-labelledby="tab-sequences" hidden>
+<div class="panels" id="out-sequences"></div>
+</section>
+
+<section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
+<p class="note">Settings are stored on the Maestro and written only when you click a <b>Save</b> or
+<b>Apply</b> button here (SET_PARAMETER 0x82, then REINITIALIZE 0x90). The Status and Sequences tabs
+only send targets (SET_TARGET 0x85), always inside each channel's stored min and max.</p>
+<div class="panels" id="out-settings"></div>
+</section>
 </main>
 
 <!-- Help shown above the Channels table (channels-panel.js). -->

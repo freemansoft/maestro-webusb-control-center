@@ -7,11 +7,17 @@ are described but not yet decoded.
 ## Status
 
 - `web/` is the web app, plain HTML and JavaScript modules with no build step:
-  - `index.html` and `style.css`: the page, including the settings help text;
+  - `index.html` and `style.css`: the page, with three tabs: **Status**
+    (sliders, output buttons, live status and the log), **Sequences** and
+    **Settings** (device, channels and settings files);
   - `app.js`: connecting, the shared status poll, saving and redrawing;
+    `tabs.js`: the tabs;
   - `device-panel.js`, `channels-panel.js`, `controls-panel.js`,
     `status-panel.js`: the device settings, the stored channel settings, the
     servo sliders and output buttons, and the live status;
+  - `sequences-panel.js`, `sequence-player.js` and `sequence-file.js`: the
+    Sequences tab, playing a sequence from the page, and the sequence data
+    and files (no page code in the last two);
   - `file-panel.js` and `settings-file.js`: exporting and importing Pololu
     Maestro Control Center settings files (the page, and the file format with
     no page code); `extras.js` keeps what a file holds that the Maestro doesn't
@@ -42,6 +48,30 @@ are described but not yet decoded.
 
   Input channels show their analog reading. Only the Micro Maestro 6 is
   decoded.
+
+  Sequences work as in Control Center, and the page plays them, not the
+  Maestro. A sequence is a list of frames; each frame has a name, a
+  duration, and a target for every channel: a position in µs (or off) for a
+  servo, low or high for a digital output. Input channels are skipped. A
+  servo value is always kept inside that channel's stored min and max: one
+  below min becomes min and one above max becomes max, whether it is typed,
+  loaded from a file, or was saved before the limits changed (each change is
+  logged). 0 is kept, because it means off.
+  - **Add current as frame** records the Maestro's current targets, set with the Status
+    tab's sliders and output buttons; each frame's targets and duration can
+    also be edited in place, and **Go** sends one frame now.
+  - **Play** sends each frame's targets, then waits its duration, once or in a
+    loop. Waits are timed in a worker, which Chrome doesn't slow down the way
+    it slows timers on a page in a background tab, so playback should keep
+    time while another tab is in front. The Sequences tab shows **playing**
+    while a sequence runs, and the Status tab's sliders follow it.
+  - **Save sequences to file** and **Load sequences from file** use the
+    `<Sequences>` element of a Control Center settings file, inside a
+    `<MaestroSequences>` root so Control Center can't mistake it for a
+    settings file. Loading also accepts a Control Center settings file and
+    takes only its sequences, replacing the ones here or adding to them.
+  - Saving settings, disconnecting or unplugging stops playback; each channel
+    stays at its last target.
 
   Settings files: **Export settings file** saves the Maestro's settings in
   Control Center's XML format. **Import settings file** shows every setting
@@ -91,11 +121,13 @@ What the app can't do, and why.
   - Starting, stopping and single-stepping a script are documented USB
     requests but aren't built yet. The page only shows whether the script is
     running and its program counter.
-- **No sequences.** The Maestro doesn't know about sequences: Control Center
-  keeps them on the PC and plays them by sending targets over USB. To run on
-  the Maestro by itself, a sequence is turned into a script, which needs the
-  compiler above. Sequences in an imported settings file are kept for export
-  but can't be edited or played.
+- **Sequences run only from the computer.** The Maestro doesn't know about
+  sequences: Control Center keeps them on the PC and plays them by sending
+  targets over USB, and so does this page. Playback stops if the page is
+  closed or reloaded, the Maestro is disconnected or unplugged, or the
+  computer sleeps, and the Maestro won't play a sequence at power-up. To run
+  on the Maestro by itself, a sequence has to be turned into a script, which
+  needs the compiler above.
 - **Channel names, sequences and script source live in this browser.** The
   Maestro doesn't store them, so the app keeps what an imported file had in
   the browser's local storage for that serial number. Clearing site data
