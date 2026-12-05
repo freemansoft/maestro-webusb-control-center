@@ -7,7 +7,7 @@
 // file's script goes, so settings file exports include it. Whether the board holds the script
 // in the editor is told by comparing SCRIPT_CRC with the compiled script's CRC.
 
-import { compileScript, SCRIPT_LIMITS } from "./script-compiler.js";
+import { compileScript } from "./script-compiler.js";
 import { listing, lineAt } from "./script-listing.js";
 import { COMMANDS, KEYWORD_HELP, stackEffect } from "./script-commands.js";
 import { loadExtras, saveExtras } from "./extras.js";
@@ -53,7 +53,7 @@ const source = (maestro) => loadExtras(maestro.serialNumber).script ?? "";
 // ---- Drawing ----
 
 export function render({ maestro, settings }) {
-  const limits = maestro.model.script, language = SCRIPT_LIMITS[limits.mini ? "mini" : "micro"];
+  const limits = maestro.model.script;
   const groups = [...new Set(COMMANDS.map(c => c.group))];
   // Each command is a button that inserts it at the cursor. Mini-only ones are disabled on a Micro.
   const insert = (word, disabled = false) =>
@@ -85,7 +85,7 @@ export function render({ maestro, settings }) {
       "<b>Save as</b> picks a new one; elsewhere Save downloads the file. Ctrl+S (⌘S) in the editor saves. " +
       "The line next to the buttons says whether the editor has changes that aren't in a file.</p>" +
       `<p class="note">This ${esc(maestro.model.name)} holds ${limits.maxBytes} bytes of script, ` +
-      `${language.stack} numbers on the stack and ${language.callStack} nested subroutine calls.</p>`) +
+      `${limits.stack} numbers on the stack and ${limits.callStack} nested subroutine calls.</p>`) +
     '<p class="button-row"><button id="script-open" title="Open a script file">Open file…</button> ' +
     '<button id="script-save" title="Save the script to a file (Ctrl+S)">Save</button> ' +
     '<button id="script-save-as" title="Save the script to a new file">Save as…</button> ' +

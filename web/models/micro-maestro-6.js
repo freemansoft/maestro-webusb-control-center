@@ -2,6 +2,8 @@
 // Values marked "measured" were read from a real board (firmware 1.04); the rest are from
 // Pololu's USB SDK (Maestro/Usc). See docs/maestro-usb-protocol.md.
 
+import { SCRIPT_LIMITS } from "../script-compiler.js";
+
 const IO_MASK_C = 16, OUTPUT_MASK_C = 17, SERVOS_AVAILABLE = 1, SERVO_PERIOD = 2;
 
 // Channel ch's bit in IO_MASK_C and OUTPUT_MASK_C: ch for channels 0–3, ch + 2 for 4–5.
@@ -14,9 +16,11 @@ export default {
   channels: 6,
   modes: ["Servo", "Input", "Output"],
   vendorInterface: 4,          // class 0xFF, no endpoints (measured; not needed on macOS Chrome)
-  // Script memory (SDK), for the Script tab and upload. The language's limits (stack, call
-  // stack, subroutines) are in script-compiler.js (SCRIPT_LIMITS).
-  script: { mini: false, maxBytes: 1024, subroutineOffsetBlocks: 64 },
+  // Scripts: memory size and subroutine table position (SDK), for upload; and the language's
+  // limits, kept in script-compiler.js (which enforces them) and repeated here:
+  // stack 32 numbers, call stack 10 calls, 127 subroutines.
+  script: { mini: false, maxBytes: 1024, subroutineOffsetBlocks: 64,
+    stack: SCRIPT_LIMITS.micro.stack, callStack: SCRIPT_LIMITS.micro.callStack, subroutines: SCRIPT_LIMITS.micro.subroutines },
 
   // Channel modes are two bit masks: IO clear = Servo; IO set and OUTPUT clear = Input;
   // both set = Output (measured).

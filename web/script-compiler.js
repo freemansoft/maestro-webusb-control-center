@@ -39,7 +39,7 @@ export const MINI_ONLY = new Set(["PWM", "PEEK", "POKE", "SERIAL_SEND_BYTE"]);
 const KEYWORDS = ["GOTO", "SUB", "BEGIN", "WHILE", "REPEAT", "IF", "ENDIF", "ELSE"];
 
 // The language's limits, section 6.d of Pololu's user's guide; the one place they're kept (the
-// Script tab's help reads them from here). The stack size also limits how many numbers can be
+// model files in models/ take theirs from here). The stack size also limits how many numbers can be
 // in a row (they become one instruction). The Micro's last subroutine opcode, 0xFF, is refused
 // by Pololu's compiler, so it takes 127 subroutines although Pololu says 128.
 export const SCRIPT_LIMITS = {
