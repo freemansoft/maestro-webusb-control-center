@@ -20,7 +20,7 @@ export function miniMaestro({ productId, name, channels, extraParameters = {} })
     supported: false,
     channels,
     modes: MODE_NAMES,
-    script: { mini: true, maxBytes: 8192, stackSize: 126, callStackSize: 126, subroutineOffsetBlocks: 512 },
+    script: { mini: true, maxBytes: 8192, subroutineOffsetBlocks: 512 },
     extraParameters,
 
     async readModes(get) {

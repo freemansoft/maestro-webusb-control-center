@@ -16,6 +16,8 @@ function fakeMicro() {
     flash, params, log,
     productId: 0x0089, serialNumber: "test",
     async controlTransferIn({ request, index }, length) {
+      // GET_VARIABLES: 140 zero bytes (the Micro's length); every target 0, so nothing is resent.
+      if (request === 0x83) return { status: "ok", data: new DataView(new ArrayBuffer(140)) };
       if (request !== 0x81) throw new Error(`unexpected in request 0x${request.toString(16)}`);
       const size = index === 22 ? 2 : 1, v = new DataView(new ArrayBuffer(size));
       size === 2 ? v.setUint16(0, params.get(index) ?? 0, true) : v.setUint8(0, params.get(index) ?? 0);
@@ -94,6 +96,23 @@ test("start, stop, step and restart", async () => {
     [0xa4, 0xfffe, 5], [0xa2, 0, 0],
   ]);
   await assert.rejects(maestro.restartScript(128), /0–127/);
+  await assert.rejects(maestro.restartScript(0, 32768), /-32768–32767/);
+  await assert.rejects(maestro.restartScript(0, -32769), /-32768–32767/);
+  await assert.rejects(maestro.restartScript(0, 1.5), /-32768–32767/);
+  assert.equal(device.log.length, 9, "a refused restart sends nothing");
+});
+
+test("run at startup writes SCRIPT_DONE (0 runs it), reinitializes and reads it back", async () => {
+  const device = fakeMicro(), maestro = new Maestro(device, { log: () => {} });
+  // As after readSettings(): saving settings looks up each channel to resend its target.
+  maestro.settings = { channels: Array.from({ length: 6 }, (_, ch) => ({ ch, mode: "Servo", min: 62, max: 125 })) };
+  await maestro.saveScriptRunsAtStartup(true);
+  assert.deepEqual(device.log.map((r) => r.slice(0, 3)), [[0x82, 0, (1 << 8) | 24], [0x90, 0, 0]]);
+  assert.equal(device.params.get(24), 0);
+  device.log.length = 0;
+  await maestro.saveScriptRunsAtStartup(false);
+  assert.deepEqual(device.log.map((r) => r.slice(0, 3)), [[0x82, 1, (1 << 8) | 24], [0x90, 0, 0]]);
+  assert.equal(device.params.get(24), 1);
 });
 
 test("hasScript compares SCRIPT_CRC", async () => {

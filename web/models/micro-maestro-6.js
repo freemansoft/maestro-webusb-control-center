@@ -14,8 +14,9 @@ export default {
   channels: 6,
   modes: ["Servo", "Input", "Output"],
   vendorInterface: 4,          // class 0xFF, no endpoints (measured; not needed on macOS Chrome)
-  // Script limits (SDK), for the script manager.
-  script: { mini: false, maxBytes: 1024, stackSize: 32, callStackSize: 10, subroutineOffsetBlocks: 64 },
+  // Script memory (SDK), for the Script tab and upload. The language's limits (stack, call
+  // stack, subroutines) are in script-compiler.js (SCRIPT_LIMITS).
+  script: { mini: false, maxBytes: 1024, subroutineOffsetBlocks: 64 },
 
   // Channel modes are two bit masks: IO clear = Servo; IO set and OUTPUT clear = Input;
   // both set = Output (measured).
@@ -52,7 +53,6 @@ export default {
 
   // GET_VARIABLES reply: 140 bytes (measured; the SDK's protocol.h says 139).
   // Channel n's record is at 98 + 7n: position u16, target u16, speed u16, accel u8.
-  variablesLength: 140,
   decodeVariables(v) {
     const u16 = (o) => v.getUint16(o, true), s16 = (o) => v.getInt16(o, true);
     const stackPointer = v.getUint8(0), callStackPointer = v.getUint8(1);

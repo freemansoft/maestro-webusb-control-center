@@ -5,15 +5,17 @@ and how those bytes get onto the board. Pololu doesn't publish the bytecode, and
 (`Bytecode.dll` in the [Pololu USB SDK](https://github.com/pololu/pololu-usb-sdk/tree/master/Maestro/Bytecode))
 ships without source. Everything here was found by running that DLL as a black box: loading
 it from .NET, reading its public types (the opcode enum and keyword table), and compiling
-268 test scripts for both the Micro and Mini Maestros. The harness, the test scripts and
+the test scripts (284 of them, the samples included) for both the Micro and Mini Maestros. The harness, the test scripts and
 the DLL's output are in [tools/bytecode-reference](../tools/bytecode-reference/README.md).
 `golden.json` there is the reference: the app's compiler,
-[web/script-compiler.js](../web/script-compiler.js), matches it byte for byte (bytes, CRC
-and subroutine table) on every script Pololu's accepts, and rejects every script Pololu's
+[web/script-compiler.js](../web/script-compiler.js), matches it byte for byte (bytes, CRC,
+subroutine addresses and opcodes, and the subroutine table built from them) on every script
+Pololu's accepts, and rejects every script Pololu's
 rejects (`node --test` from the repository root). Its error messages are its own.
 
-None of this has been tested on a board yet. The upload side comes from the SDK's
-`Usc.cs`, which has source.
+The upload side comes from the SDK's `Usc.cs`, which has source. On the Micro Maestro 6 test
+board, upload, start and stop work (the board confirmed each upload's SCRIPT_CRC);
+continue, step, starting at a subroutine and run at startup haven't been tried there yet.
 
 Language reference: [6 The Maestro Scripting Language](https://www.pololu.com/docs/0J40/6),
 in particular [6.b Command Reference](https://www.pololu.com/docs/0J40/6.b),
@@ -57,7 +59,7 @@ All multi-byte values are little-endian.
 
 ## Command reference
 
-Generated from [web/script-commands.js](../web/script-commands.js), which the Script tab also shows. What each command does and its stack effect follow [6.b](https://www.pololu.com/docs/0J40/6.b); opcodes are from the compiler. Commands take their arguments from the stack, never from the bytecode, so every command is one byte. Stack effects read `in → out`, top of the stack last: `4000 0 servo` pushes 4000 and then 0, and SERVO takes them as `target channel`.
+The same data as [web/script-commands.js](../web/script-commands.js), which the Script tab shows; `tests/docs.test.mjs` fails if the two differ. What each command does and its stack effect follow [6.b](https://www.pololu.com/docs/0J40/6.b); opcodes are from the compiler. Commands take their arguments from the stack, never from the bytecode, so every command is one byte. Stack effects read `in → out`, top of the stack last: `4000 0 servo` pushes 4000 and then 0, and SERVO takes them as `target channel`.
 
 | Keyword | Takes | What it does |
 |---|---|---|
@@ -236,8 +238,8 @@ offset 2n holds subroutine n's address, little-endian, and **unused entries coun
 (although they're written to the board as 0xFF). Because leading zero bytes don't change
 an ARC CRC, a script with no subroutines, or whose subroutines all start at address 0, has
 the same CRC as its bytecode alone. Subroutines reached by CALL (the 129th on) aren't in the
-table. The appended QUIT (below) isn't included. This model matches all 412 successful
-compiles in golden.json.
+table. The appended QUIT (below) isn't included. This model matches every successful
+compile in golden.json.
 
 ```js
 function crc16arc(bytes, crc = 0) {
@@ -289,7 +291,8 @@ SET_SCRIPT_DONE 0 to run it.
 then reads SCRIPT_CRC back to check it. It checks the size and that the script was compiled
 for this kind of Maestro before erasing anything. `startScript`, `stopScript`, `stepScript`
 and `restartScript(subroutine, parameter)` do the rest. `tests/maestro-script.test.mjs`
-checks the requests against a fake Micro; none of this has been run on a board yet.
+checks the requests against a fake Micro. On the test board, upload, start and stop work;
+the rest hasn't been tried there yet.
 
 ## Limits (6.d)
 
