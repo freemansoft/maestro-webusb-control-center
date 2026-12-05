@@ -1,0 +1,303 @@
+=== ex1
+# Blinks the red LED once per second.
+begin
+  led_on
+  100 delay
+  led_off
+  900 delay
+repeat
+=== ex2
+begin
+  900 100
+  led_on delay
+  led_off delay
+repeat
+=== ex3
+begin
+  4000 0 servo # set servo 0 to 1.00 ms
+  500 delay
+  5000 0 servo # 1.25 ms
+  500 delay
+  6000 0 servo # 1.50 ms
+  500 delay
+  7000 0 servo # 1.75 ms
+  500 delay
+  8000 0 servo # 2.00 ms
+  500 delay
+repeat
+=== ex4
+begin
+  4000
+  frame
+  5000
+  frame
+  6000
+  frame
+  7000
+  frame
+  8000
+  frame
+repeat
+
+sub frame
+  0 servo
+  500 delay
+  return
+=== ex5
+begin
+  40 frame
+  50 frame
+  60 frame
+  70 frame
+  80 frame
+repeat
+
+# loads a frame specified in 25 us units
+sub frame
+  100 times
+  0 servo
+  500 delay
+  return
+=== ex6
+begin
+  80 70 60 50 40
+  frame frame frame frame frame
+repeat
+
+sub frame
+  100 times
+  0 servo
+  500 delay
+  return
+=== ex7
+# Moves servo in a sine wave between 1 and 2 ms.
+begin
+  60 64 68 71 74 77 79 80 80 79 78 76 73 70 66 62
+  58 54 50 47 44 42 41 40 40 41 43 46 49 52 56
+  all_frames
+repeat
+
+sub all_frames
+  begin
+    depth
+  while
+    100 times
+    0 servo
+    100 delay
+  repeat
+  return
+=== ex8
+3 0 acceleration
+30 0 speed
+
+begin
+  4000 0 servo # set servo 0 to 1.00 ms
+  moving_wait
+  8000 0 servo # 2.00 ms
+  moving_wait
+repeat
+
+sub moving_wait
+  begin
+    get_moving_state
+  while
+    # wait until it is no longer moving
+  repeat
+  return
+=== ex9
+begin
+  1 get_position    # get the value of the pot, 0-1023
+  4 times 4000 plus # scale it to 4000-8092, approximately 1-2 ms
+  0 servo           # set servo 0 based to the value
+repeat
+=== ex10
+begin
+  1 get_position    # get the value of the pot, 0-1023
+  dup 300 less_than
+  if
+    4000   # go to 4000 for values 0-299
+  else
+    dup 600 less_than
+    if
+      6000 # go to 6000 for values 300-599
+    else
+      8000 # go to 8000 for values 600-1023
+    endif
+  endif
+  0 servo
+  drop     # remove the original copy of the pot value
+repeat
+=== ex11
+begin
+  4000 0 300 servo_range
+  6000 300 600 servo_range
+  8000 600 1023 servo_range
+repeat
+
+sub servo_range
+  pot 2 pick less_than logical_not    # >= low
+  pot 2 pick greater_than logical_not # <= high
+  logical_and
+  if
+    begin
+      pot 2 pick 10 minus less_than logical_not   # >= low - 10
+      pot 2 pick 10 plus greater_than logical_not # <= high + 10
+      logical_and
+    while
+      2 pick 0 servo
+    repeat
+  endif
+  drop drop drop
+  return
+
+sub pot
+  1 get_position
+  return
+=== ex12
+goto main_loop    # Run the main loop when the script starts (see below).
+
+sub button
+  0 get_position 500 less_than
+  return
+
+sub wait_for_button_press
+  wait_for_button_open_10ms
+  wait_for_button_closed_10ms
+  return
+
+sub wait_for_button_open_10ms
+  get_ms # put the current time on the stack
+  begin
+    # reset the time on the stack if it is pressed
+    button
+    if
+      drop get_ms
+    else
+      get_ms over minus 10 greater_than
+      if drop return endif
+    endif
+  repeat
+
+sub wait_for_button_closed_10ms
+  get_ms
+  begin
+    button
+    if
+      get_ms over minus 10 greater_than
+      if drop return endif
+    else
+      drop get_ms
+    endif
+  repeat
+
+main_loop:
+begin
+  4000 frame
+  5000 frame
+  6000 frame
+  7000 frame
+  8000 frame
+repeat
+
+sub frame
+  wait_for_button_press
+  1 servo
+  return
+=== ex13
+begin
+  button_a if sequence_a endif
+  button_b if sequence_b endif
+  button_c if sequence_c endif
+repeat
+
+sub button_a
+  0 get_position 500 less_than
+  return
+
+sub button_b
+  1 get_position 500 less_than
+  return
+
+sub button_c
+  2 get_position 500 less_than
+  return
+
+sub sequence_a
+  4000 3 servo 1000 delay
+  6000 3 servo 500 delay
+  return
+
+sub sequence_b
+  8000 4 servo 900 delay
+  7000 4 servo 900 delay
+  6000 4 servo 900 delay
+  return
+
+sub sequence_c
+  10 4 speed
+  7000 4 servo 3000 delay
+  6000 4 servo 3000 delay
+  return
+=== ex14
+begin
+  4000 0 servo
+  10 delay_minutes
+  8000 0 servo
+  10 delay_minutes
+repeat
+
+sub delay_seconds
+  begin dup while      # check if the count has reached zero
+    1 minus 1000 delay # subtract one and delay 1s
+  repeat
+  drop return          # remove the 0 from the stack and return
+
+sub delay_minutes
+  begin dup while
+    1 minus 60 delay_seconds # subtract one and delay 1min
+  repeat
+  drop return                # remove the 0 from the stack and return
+=== ex15
+begin
+  1023    0    0 rgb  500 delay  # red
+     0 1023    0 rgb  500 delay  # green
+     0    0 1023 rgb  500 delay  # blue
+repeat
+
+sub rgb
+  0 send_bit # this bit does not matter
+  0 send_bit # the "address" bit - 0 means a color command
+  swap rot rot
+  send_10_bit_value
+  send_10_bit_value
+  send_10_bit_value
+  0 1 8000 1 servo servo # toggle the latch pin
+  return
+
+sub send_10_bit_value
+  512
+  begin
+    dup
+  while
+    over over bitwise_and send_bit
+    1 shift_right
+  repeat
+  drop drop
+  return
+
+sub send_bit
+  if 8000 else 0 endif
+  2 servo                # set DATA to 0 or 1
+  0 0 8000 0 servo servo # toggle CLOCK
+  return
+=== ex16 (Mini only)
+100 delay # initial delay to make sure that the other maestro has time to initialize
+
+begin
+  127 0 mini_ssc # set servo 0 to position 127, using the mini-SSC command
+  254 0 mini_ssc # set servo 0 to position 254
+repeat
+
+sub mini_ssc
+  0xFF serial_send_byte serial_send_byte serial_send_byte
+  return

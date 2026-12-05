@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 .venv/
 node_modules/
+tools/bytecode-reference/bin/
+tools/bytecode-reference/obj/
+tools/bytecode-reference/Bytecode.dll
+tools/bytecode-reference/cases.json

@@ -7,9 +7,10 @@ are described but not yet decoded.
 ## Status
 
 - `web/` is the web app, plain HTML and JavaScript modules with no build step:
-  - `index.html` and `style.css`: the page, with three tabs: **Status**
-    (sliders, output buttons, live status and the log), **Sequences** and
-    **Settings** (device, channels and settings files);
+  - `index.html` and `style.css`: the page, with four tabs: **Status**
+    (sliders, output buttons, live status and the log), **Sequences**,
+    **Script** (the script editor, upload and run) and **Settings** (device,
+    channels and settings files);
   - `app.js`: connecting, the shared status poll, saving and redrawing;
     `tabs.js`: the tabs;
   - `device-panel.js`, `channels-panel.js`, `controls-panel.js`,
@@ -22,12 +23,20 @@ are described but not yet decoded.
     Maestro Control Center settings files (the page, and the file format with
     no page code); `extras.js` keeps what a file holds that the Maestro doesn't
     (channel names, sequences, the script's source) in the browser;
+  - `script-compiler.js`: compiles Pololu's script language to Maestro
+    bytecode, with the subroutine table and SCRIPT_CRC (no USB or page code;
+    tested by `node --test` against Pololu's compiler, see
+    `tests/script-compiler.test.mjs`); `script-commands.js`: every command,
+    its stack effect and what it does, for the Script tab's command list and
+    the doc; `scripts-panel.js`: the Script tab; `script-file.js`: opening
+    and saving script files;
   - `ui.js`: small helpers the panels share;
   - `connection.js`: WebUSB support check, device picker, opening the device,
     noticing an unplug;
   - `maestro.js`: the Maestro's USB protocol and stored-value encodings, with
-    no page code. Each operation (a save, a status read, slider moves) runs
-    on its own, never interleaved with another;
+    no page code, including script upload, start, stop, step and restart.
+    Each operation (a save, a status read, slider moves, an upload) runs on
+    its own, never interleaved with another;
   - `models/`: one file per Maestro model with everything that differs
     between them (channels, modes and how they're stored, timing, script
     limits, the status reply's layout).
@@ -77,9 +86,9 @@ are described but not yet decoded.
   Control Center's XML format. **Import settings file** shows every setting
   that would change, plus any rounding and anything not applied, and writes
   nothing until you click **Apply to Maestro**. Importing never uploads or
-  starts a script: the Maestro can't give its script back and there's no
-  compiler yet, so a file's script, sequences and channel names are kept in
-  the browser and written back on the next export. Tested against files this
+  starts a script: the Maestro can't give its script back, so a file's
+  script, sequences and channel names are kept in the browser (the script
+  goes to the Script tab) and written back on the next export. Tested against files this
   page writes and against the SDK's reader code, not yet against a file from
   Control Center itself.
 - `tools/maestro_probe.py` reads the same values from Python with pyusb, as a
@@ -89,6 +98,11 @@ are described but not yet decoded.
   `--write` it only shows what would change. It reinitializes the Maestro,
   which turns servos off, and doesn't send their targets back.
 - `tools/maestro_usb.py` holds the constants and USB helpers both tools use.
+- `tools/bytecode-reference/`: runs Pololu's script compiler on test scripts;
+  its output, `golden.json`, is what the app's compiler is tested against.
+- `samples/`: sample scripts for the Script tab, one plain-text file each.
+- `tests/`: `node --test` from the repository root runs them (the compiler
+  against Pololu's, the upload against a fake Maestro, and the samples).
 
 Tested on macOS with Chrome and a Micro Maestro 6 (firmware 1.04): the page
 opened the board and read its settings without claiming any USB interface.
@@ -113,28 +127,39 @@ What the app can't do, and why.
   files describe both from Pololu's SDK, but there's no Mini board to test
   with. Connected to a Mini, the page shows its name and serial number and
   reads or writes nothing else, rather than risk writing wrong settings.
-- **No scripts.**
-  - Pololu's script compiler (Bytecode.dll in the SDK) is closed source and
-    the bytecode isn't published, so the app can't compile a script.
+- **Scripts are untested on a board.**
+  - The Script tab edits a script, compiles it as you type (errors and
+    call-depth warnings with their line), opens and saves script files
+    (Chrome and Edge save back to the same file; dropping a file on the editor
+    opens it), uploads it, and runs, stops, steps or restarts it, showing the
+    running line and the stack. [samples/](samples/README.md) has scripts for
+    the test board below, including one program made smaller step by step. The upload and
+    the controls are tested only against a fake device
+    (`tests/maestro-script.test.mjs`, and the page in the browser with a
+    stand-in for WebUSB). Pololu's compiler (Bytecode.dll in
+    the SDK) is closed source and the bytecode isn't published; running the
+    DLL on test scripts mapped the encoding
+    ([docs/maestro-script-bytecode.md](docs/maestro-script-bytecode.md)), and
+    the app's compiler matches the DLL's output for all 268 test scripts in
+    [tools/bytecode-reference](tools/bytecode-reference/README.md)
+    (`node --test`). No compiled script has been run on a board yet.
   - The Maestro stores only compiled bytecode and has no USB request to read
-    it back, so the app can't show or export the script on the board.
-  - Starting, stopping and single-stepping a script are documented USB
-    requests but aren't built yet. The page only shows whether the script is
-    running and its program counter.
+    it back, so the app can't show the script on the board. It compares the
+    board's SCRIPT_CRC with the editor's script to say whether they match.
 - **Sequences run only from the computer.** The Maestro doesn't know about
   sequences: Control Center keeps them on the PC and plays them by sending
   targets over USB, and so does this page. Playback stops if the page is
   closed or reloaded, the Maestro is disconnected or unplugged, or the
   computer sleeps, and the Maestro won't play a sequence at power-up. To run
-  on the Maestro by itself, a sequence has to be turned into a script, which
-  needs the compiler above.
+  on the Maestro by itself, a sequence has to be turned into a script; the
+  app can't do that yet.
 - **Channel names, sequences and script source live in this browser.** The
-  Maestro doesn't store them, so the app keeps what an imported file had in
-  the browser's local storage for that serial number. Clearing site data
+  Maestro doesn't store them, so the app keeps them (from an imported file,
+  the Sequences tab and the Script tab) in the browser's local storage for that serial number. Clearing site data
   loses them, and another browser or computer doesn't see them.
-- **Exported files have no script unless one was imported.** Because the
-  script can't be read back, an export only includes the script from an
-  earlier import. Loading a file without one in Control Center may replace the
+- **Exported files have no script unless one was imported or written on the
+  Script tab.** Because the script can't be read back, an export includes the
+  Script tab's script, which may not be the one on the board. Loading a file without one in Control Center may replace the
   board's script with an empty one.
 - **Settings import is checked only against files this app writes** and
   against Pololu's reader code, not yet against a file saved by Control
@@ -193,12 +218,18 @@ python3 tools/maestro_probe.py
   (`maestro_set_channel_mode.py 4 input`). To undo:
   `python3 tools/maestro_set_channel_mode.py 4 servo --write`. Don't set
   channel 4 to Servo or Output while the pot is wired to it.
+- The servos are powered from USB. With both servos plugged in, a script that
+  drives one continuously (`samples/03a-pot-follow.txt`, with no delay) made
+  the Maestro reset and drop off USB; with only the driven servo plugged in it
+  ran without resets. For two servos, use a separate servo supply (or a gentler
+  script like `samples/03d-pot-follow-gently.txt`), and leave "run at startup"
+  off while testing.
 
 ## Planned work
 
-- Maestro script manager and editor: compile Pololu's script language to
-  bytecode (Pololu's compiler is not open source), upload it, start, stop and
-  step it, and show its program counter and stack.
+- Test the Script tab on the Micro Maestro 6: upload, run, step, restart at
+  a subroutine, run at startup.
+- Turn a sequence into a script, so it can run on the Maestro by itself.
 - Mini Maestro support: decode their status reply and test on hardware.
 - Publish `web/` on GitHub Pages with a GitHub Actions workflow.
 
