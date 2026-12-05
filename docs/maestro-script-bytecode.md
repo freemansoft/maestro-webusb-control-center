@@ -14,8 +14,9 @@ Pololu's accepts, and rejects every script Pololu's
 rejects (`node --test` from the repository root). Its error messages are its own.
 
 The upload side comes from the SDK's `Usc.cs`, which has source. On the Micro Maestro 6 test
-board, upload, start and stop work (the board confirmed each upload's SCRIPT_CRC);
-continue, step, starting at a subroutine and run at startup haven't been tried there yet.
+board, all of it works: upload (the board confirmed each upload's SCRIPT_CRC), start, stop,
+step, continue, starting at a subroutine with a number on the stack, and run at startup. The
+Mini Maestros' upload (table at block 512) hasn't run on a board.
 
 Language reference: [6 The Maestro Scripting Language](https://www.pololu.com/docs/0J40/6),
 in particular [6.b Command Reference](https://www.pololu.com/docs/0J40/6.b),
@@ -291,8 +292,8 @@ SET_SCRIPT_DONE 0 to run it.
 then reads SCRIPT_CRC back to check it. It checks the size and that the script was compiled
 for this kind of Maestro before erasing anything. `startScript`, `stopScript`, `stepScript`
 and `restartScript(subroutine, parameter)` do the rest. `tests/maestro-script.test.mjs`
-checks the requests against a fake Micro. On the test board, upload, start and stop work;
-the rest hasn't been tried there yet.
+checks the requests against a fake Micro; on the Micro Maestro 6 test board, every one of
+them works.
 
 ## Limits (6.d)
 
