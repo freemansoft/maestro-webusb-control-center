@@ -158,14 +158,19 @@ What the app can't do, and why.
   computer sleeps, and the Maestro won't play a sequence at power-up. To run
   on the Maestro by itself, a sequence has to be turned into a script; the
   app can't do that yet.
-- **Channel names, sequences and script source live in this browser.** The
-  Maestro doesn't store them, so the app keeps them (from an imported file,
-  the Sequences tab and the Script tab) in the browser's local storage for that serial number. Clearing site data
-  loses them, and another browser or computer doesn't see them.
+- **Scripts, sequences and channel names live in this browser, per board.**
+  The Maestro can't store them, so the app keeps them in the browser's local
+  storage, separately for each Maestro by serial number: connecting another
+  board shows that board's script and sequences. For scripts it's the editor's
+  latest text, which may differ from what was last uploaded, and the board
+  can't give its script back. Clearing site data loses them, and another
+  browser or computer doesn't see them, so save scripts to files (and
+  sequences with **Save sequences to file**) to keep them.
 - **Exported files have no script unless one was imported or written on the
   Script tab.** Because the script can't be read back, an export includes the
-  Script tab's script, which may not be the one on the board. Loading a file without one in Control Center may replace the
-  board's script with an empty one.
+  Script tab's script, which may not be the one on the board. Loading a file
+  without one in Control Center may replace the board's script with an empty
+  one.
 - **Settings import is checked only against files this app writes** and
   against Pololu's reader code, not yet against a file saved by Control
   Center.
