@@ -32,6 +32,8 @@ are described but not yet decoded.
     and saving script files; `script-listing.js`: the listing, and which
     source line an address is on;
   - `ui.js`: small helpers the panels share;
+  - `build-info.js`: which build is running, from `version.txt`, for the
+    header;
   - `connection.js`: WebUSB support check, device picker, opening the device,
     noticing an unplug;
   - `maestro.js`: the Maestro's USB protocol and stored-value encodings, with
@@ -251,6 +253,10 @@ It replaces `maestro-control-center/` in the Pages repository with `web/`, adds
 `samples/` and a `version.txt` naming this repository's commit, and commits nothing.
 Review it there, then commit and push; Pages serves it a minute or two later over
 https, which WebUSB needs.
+
+The page shows which build is running at the right of its header, for example
+**build f96a8d6 · Dec 4, 2026**, read from that `version.txt`; the commit links to
+GitHub. A copy run from `web/` has no `version.txt` and shows **local build**.
 
 ## Planned work
 
