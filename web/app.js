@@ -3,6 +3,7 @@
 //   Status     controls-panel.js   servo sliders and output buttons
 //              status-panel.js     live status (the log is in index.html)
 //   Sequences  sequences-panel.js  sequences, played from this page
+//   Script     scripts-panel.js    the script editor, upload, run and live script state
 //   Settings   device-panel.js     the Maestro's identity and device settings, with Save
 //              file-panel.js       settings file export and import
 //              channels-panel.js   stored channel settings, with Save
@@ -17,12 +18,14 @@ import * as channelsPanel from "./channels-panel.js";
 import * as controlsPanel from "./controls-panel.js";
 import * as statusPanel from "./status-panel.js";
 import * as sequencesPanel from "./sequences-panel.js";
+import * as scriptsPanel from "./scripts-panel.js";
 import { setupTabs } from "./tabs.js";
 
 // Each tab's panels, in the order they're drawn.
 const TABS = {
   status: [controlsPanel, statusPanel],
   sequences: [sequencesPanel],
+  script: [scriptsPanel],
   settings: [devicePanel, filePanel, channelsPanel],
 };
 const PANELS = Object.values(TABS).flat();
@@ -134,7 +137,8 @@ function schedulePoll() {
 // ---- Connecting ----
 
 // Close the device and reset the page. Safe to call more than once.
-async function teardown(reason) {
+// unplugged: the device is already gone, so closing it can only fail; that isn't logged.
+async function teardown(reason, { unplugged = false } = {}) {
   const s = session;
   sequencesPanel.stopPlayback();
   stopPolling();
@@ -144,7 +148,7 @@ async function teardown(reason) {
     try {
       await s.maestro.close();
     } catch (e) {
-      log(`closing failed: ${e.message ?? e}`);
+      if (!unplugged) log(`closing failed: ${e.message ?? e}`);
     }
   }
   showPlaceholders();
@@ -175,7 +179,9 @@ $("connect").onclick = async () => {
     $("connect").disabled = false;
     return;
   }
-  session = { maestro, settings: null, stopWatching: watchUnplug(maestro, () => teardown("The Maestro was unplugged.")) };
+  session = { maestro, settings: null, stopWatching: watchUnplug(maestro, () => teardown(
+    "The Maestro was unplugged or reset. A running script whose servos draw too much power (a servo " +
+    "powered from USB, say) can reset it. The log is on the Status tab.", { unplugged: true })) };
   $("disconnect").disabled = false;
   $("device-id").textContent = `${maestro.model.name} · serial ${maestro.serialNumber} · firmware ${maestro.firmware}`;
   report(`connected to ${maestro.model.name}, serial ${maestro.serialNumber}`, { ok: true });

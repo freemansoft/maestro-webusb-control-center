@@ -11,7 +11,12 @@ export const VENDOR_ID = 0x1ffb;
 
 const REQUEST = {
   GET_PARAMETER: 0x81, SET_PARAMETER: 0x82, GET_VARIABLES: 0x83, SET_TARGET: 0x85, REINITIALIZE: 0x90,
+  ERASE_SCRIPT: 0xa0, WRITE_SCRIPT: 0xa1, SET_SCRIPT_DONE: 0xa2, RESTART_SCRIPT_AT_SUBROUTINE: 0xa3,
+  RESTART_SCRIPT_AT_SUBROUTINE_WITH_PARAMETER: 0xa4, RESTART_SCRIPT: 0xa5,
 };
+// SET_SCRIPT_DONE's wValue (SDK Usc_protocol.cs).
+const SCRIPT_RUN = 0, SCRIPT_STOP = 1, SCRIPT_STEP = 2;
+const QUIT = 0x00, SCRIPT_BLOCK = 16;
 // Parameters every model has. Model-specific ones are in the model files.
 const PARAM = {
   INITIALIZED: 0, SERIAL_MODE: 3, SERIAL_FIXED_BAUD_RATE: 4, SERIAL_TIMEOUT: 6,
@@ -232,6 +237,14 @@ export class Maestro {
     if (r.status !== "ok") throw new Error(`request 0x${request.toString(16)}: ${r.status}`);
   }
 
+  async #outData(request, value, index, data) {
+    const r = await this.#device.controlTransferOut(
+      { requestType: "vendor", recipient: "device", request, value, index }, data);
+    if (r.status !== "ok") throw new Error(`request 0x${request.toString(16)}: ${r.status}`);
+    if (r.bytesWritten !== data.byteLength)
+      throw new Error(`request 0x${request.toString(16)}: wrote ${r.bytesWritten} of ${data.byteLength} bytes`);
+  }
+
   async #getParameter(id, size = 1) {
     const d = await this.#in(REQUEST.GET_PARAMETER, size, 0, id);
     if (d.byteLength !== size) throw new Error(`parameter ${id}: ${d.byteLength} bytes, expected ${size}`);
@@ -405,6 +418,87 @@ export class Maestro {
       const blocks = channels.flatMap((c, ch) => BLOCK.map(([name, off, size]) => [channelBase(ch) + off, size, c[name]]));
       await this.#writeSettings([...deviceWrites(this.model, device), ...blocks, ...this.model.modeWrites(channels.map(c => c.mode))],
         (ch) => channels[ch].mode === this.#current(ch).mode ? channels[ch] : null);
+    });
+  }
+
+  // ---- Scripts ----
+  // docs/maestro-script-bytecode.md describes the bytecode and this upload; the requests follow
+  // the SDK (Usc.cs setUscSettings, eraseScript, setSubroutines, writeScript). The Maestro
+  // can't send a script back: SCRIPT_CRC is the only way to tell what's on it.
+
+  // WRITE_SCRIPT: 16 bytes at block index (wIndex) first, first + 1, …; a short last block is
+  // padded with 0xFF, erased flash, as the SDK does.
+  async #writeScriptBlocks(bytes, first) {
+    for (let i = 0; i * SCRIPT_BLOCK < bytes.length; i++) {
+      const block = new Uint8Array(SCRIPT_BLOCK).fill(0xff);
+      block.set(bytes.slice(i * SCRIPT_BLOCK, (i + 1) * SCRIPT_BLOCK));
+      await this.#outData(REQUEST.WRITE_SCRIPT, 0, first + i, block);
+    }
+  }
+
+  // Whether the Maestro's SCRIPT_CRC (from the last readSettings) matches a compiled script.
+  hasScript(compiled) {
+    return this.settings?.scriptCrc === compiled.crc;
+  }
+
+  // Upload a script from compileScript(source, { mini: model.script.mini }). Stops the running
+  // script, erases the old one, writes the subroutine table (just past the script area) and
+  // the bytecode, with a QUIT after it when there's room, then sets SCRIPT_CRC and
+  // reinitializes. Reinitializing turns servo pulses off; if the Maestro is set to run its
+  // script at startup (SCRIPT_DONE 0), the new script starts, otherwise it stays stopped.
+  // Everything is checked before the old script is erased.
+  uploadScript(compiled) {
+    if (!this.model.supported) return Promise.reject(new Error(`${this.model.name} is not decoded yet`));
+    return this.#run(async () => {
+      const limits = this.model.script;
+      if (compiled.mini !== limits.mini)
+        throw new Error(`this script was compiled for ${compiled.mini ? "a Mini" : "the Micro"} Maestro, not the ${this.model.name}; nothing written`);
+      if (compiled.bytecode.length > limits.maxBytes)
+        throw new Error(`the script is ${compiled.bytecode.length} bytes; the ${this.model.name} holds ${limits.maxBytes}; nothing written`);
+      if (compiled.subroutineTable.length !== 256) throw new Error("the subroutine table must be 256 bytes; nothing written");
+      if (!Number.isInteger(compiled.crc) || compiled.crc < 0 || compiled.crc > 0xffff) throw new Error("bad script CRC; nothing written");
+
+      const code = compiled.bytecode.length < limits.maxBytes ? [...compiled.bytecode, QUIT] : [...compiled.bytecode];
+      this.#pendingTargets.clear();
+      await this.#out(REQUEST.SET_SCRIPT_DONE, SCRIPT_STOP);
+      await this.#out(REQUEST.ERASE_SCRIPT);
+      await this.#writeScriptBlocks(compiled.subroutineTable, limits.subroutineOffsetBlocks);
+      await this.#writeScriptBlocks(code, 0);
+      await this.#setParameter(PARAM.SCRIPT_CRC, 2, compiled.crc);
+      await this.#reinitialize();
+      const crc = await this.#getParameter(PARAM.SCRIPT_CRC, 2);
+      if (crc !== compiled.crc) throw new Error(`SCRIPT_CRC read back 0x${crc.toString(16)}, expected 0x${compiled.crc.toString(16)}`);
+      if (this.settings) this.settings.scriptCrc = crc;
+      this.log(`uploaded a ${compiled.bytecode.length}-byte script, CRC 0x${crc.toString(16).padStart(4, "0")}`);
+    });
+  }
+
+  // Whether the script runs when the Maestro starts up: the stored SCRIPT_DONE parameter, 0 to
+  // run, 1 not to. Saving it reinitializes the Maestro like any setting, so with runs true the
+  // script also starts now.
+  saveScriptRunsAtStartup(runs) {
+    return this.#run(() => this.#writeSettings([[PARAM.SCRIPT_DONE, 1, runs ? 0 : 1]], (c) => this.#current(c)));
+  }
+
+  // Running the script. These change only whether it runs now, not SCRIPT_DONE, which says
+  // whether it runs at startup.
+  stopScript() { return this.#run(() => this.#out(REQUEST.SET_SCRIPT_DONE, SCRIPT_STOP)); }
+  startScript() { return this.#run(() => this.#out(REQUEST.SET_SCRIPT_DONE, SCRIPT_RUN)); }
+  // Run one instruction, then stop.
+  stepScript() { return this.#run(() => this.#out(REQUEST.SET_SCRIPT_DONE, SCRIPT_STEP)); }
+
+  // Start the script from the beginning, or from subroutine number (0–127, in definition
+  // order), optionally with parameter (-32768–32767) on the stack, as UscCmd does.
+  restartScript(subroutine = null, parameter = null) {
+    if (subroutine !== null && !(Number.isInteger(subroutine) && subroutine >= 0 && subroutine < 128))
+      return Promise.reject(new Error(`subroutine must be 0–127, not ${subroutine}`));
+    if (parameter !== null && !(Number.isInteger(parameter) && parameter >= -32768 && parameter <= 32767))
+      return Promise.reject(new Error(`parameter must be -32768–32767, not ${parameter}`));
+    return this.#run(async () => {
+      if (subroutine === null) await this.#out(REQUEST.RESTART_SCRIPT);
+      else if (parameter === null) await this.#out(REQUEST.RESTART_SCRIPT_AT_SUBROUTINE, 0, subroutine);
+      else await this.#out(REQUEST.RESTART_SCRIPT_AT_SUBROUTINE_WITH_PARAMETER, parameter & 0xffff, subroutine);
+      await this.#out(REQUEST.SET_SCRIPT_DONE, SCRIPT_RUN);
     });
   }
 }

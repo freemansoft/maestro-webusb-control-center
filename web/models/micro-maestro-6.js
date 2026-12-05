@@ -15,7 +15,7 @@ export default {
   modes: ["Servo", "Input", "Output"],
   vendorInterface: 4,          // class 0xFF, no endpoints (measured; not needed on macOS Chrome)
   // Script limits (SDK), for the script manager.
-  script: { maxBytes: 1024, stackSize: 32, callStackSize: 10, subroutineOffsetBlocks: 64 },
+  script: { mini: false, maxBytes: 1024, stackSize: 32, callStackSize: 10, subroutineOffsetBlocks: 64 },
 
   // Channel modes are two bit masks: IO clear = Servo; IO set and OUTPUT clear = Input;
   // both set = Output (measured).

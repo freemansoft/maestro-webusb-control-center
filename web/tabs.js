@@ -1,6 +1,6 @@
 // The page's tabs, following the WAI-ARIA tabs pattern: click a tab, or use the arrow keys,
 // Home and End on the tab row. The open tab is kept in the address (#status, #sequences,
-// #settings), so a reload or a bookmark opens the same tab.
+// #script, #settings), so a reload or a bookmark opens the same tab.
 
 export function setupTabs(tablist) {
   const tabs = [...tablist.querySelectorAll('[role="tab"]')];

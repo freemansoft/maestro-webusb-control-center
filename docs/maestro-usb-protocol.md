@@ -48,8 +48,8 @@ Marks used below:
 | GET_SERVO_SETTINGS / GET_STACK / GET_CALL_STACK | `0x87`–`0x89` | in | | | Mini only (SDK) |
 | SET_PWM | `0x8A` | out | duty | period | Mini only (SDK) |
 | REINITIALIZE | `0x90` | out | 0 | 0 | none; apply settings (measured) |
-| ERASE_SCRIPT / WRITE_SCRIPT / SET_SCRIPT_DONE | `0xA0`–`0xA2` | out | | | script upload, 16-byte blocks (SDK) |
-| RESTART_SCRIPT_AT_SUBROUTINE (with parameter) / RESTART_SCRIPT | `0xA3`–`0xA5` | out | | | (SDK) |
+| ERASE_SCRIPT / WRITE_SCRIPT / SET_SCRIPT_DONE | `0xA0`–`0xA2` | out | | | script upload, 16-byte blocks (SDK); details in [maestro-script-bytecode.md](maestro-script-bytecode.md#uploading-from-the-sdks-uscscs) |
+| RESTART_SCRIPT_AT_SUBROUTINE (with parameter) / RESTART_SCRIPT | `0xA3`–`0xA5` | out | | | (SDK); same |
 | START_BOOTLOADER | `0xFF` | out | | | never send this |
 
 The SDK reinitializes after every settings change (about 50 ms wait; 1500 ms

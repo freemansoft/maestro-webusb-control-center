@@ -1,0 +1,8 @@
+# Project policy: every text file uses LF line endings, on every OS, whatever
+# core.autocrlf says. Git stores and checks out LF.
+* text=auto eol=lf
+
+# Binary files (none committed today; Pololu's Bytecode.dll is downloaded, not committed).
+*.dll binary
+*.png binary
+*.jpg binary

@@ -13,7 +13,7 @@ export function render() {
       "and writes nothing until you click <b>Apply to Maestro</b>.</p>" +
       "<p class=\"note\">The Maestro doesn't store channel names, sequences or the script's source, so this " +
       "browser keeps them: an export includes the sequences on the Sequences tab, and the names and script " +
-      "from the last import. Importing never uploads or starts a script.</p>") +
+      "from the last import (or the Script tab). Importing never uploads or starts a script.</p>") +
     '<p class="button-row"><button id="file-export" title="Save the Maestro\'s settings as a Control Center settings file">' +
     'Export settings file</button> ' +
     '<label class="file-pick">Import settings file <input type="file" id="file-import" accept=".txt,.xml,text/xml,text/plain"></label></p>' +
@@ -80,7 +80,7 @@ export function wire({ maestro, save }) {
       ignored.push(s.sequences.length
         ? `${s.sequences.length} sequence(s): they replace the ${have} on the Sequences tab.`
         : `The file has no sequences, so applying it removes the ${have} on the Sequences tab.`);
-    if (s.script.trim()) ignored.push("A script: kept in this browser for export, but not uploaded (that needs the script compiler).");
+    if (s.script.trim()) ignored.push("A script: it replaces the one on the Script tab, but isn't uploaded; upload it from the Script tab.");
     if (s.scriptDone !== current.scriptDone)
       ignored.push(`ScriptDone=${s.scriptDone}: not applied, so applying this file never starts or stops a script.`);
 
@@ -102,7 +102,9 @@ export function wire({ maestro, save }) {
     // The names, sequences and script are kept only once the settings are saved.
     $("file-apply").onclick = () => save(`${file.name} applied to the Maestro`, null, async () => {
       await maestro.saveAll(plan.device, plan.channels);
-      saveExtras(maestro.serialNumber, { names: s.channels.map(c => c.name), sequences: s.sequences, script: s.script });
+      // A file with no script leaves the Script tab's script as it is.
+      const script = s.script.trim() ? s.script : loadExtras(maestro.serialNumber).script;
+      saveExtras(maestro.serialNumber, { names: s.channels.map(c => c.name), sequences: s.sequences, script });
     }, { keepEdits: false });
   };
 }
