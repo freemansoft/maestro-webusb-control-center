@@ -131,5 +131,6 @@ def cases():
 
 if __name__ == "__main__":
     out = HERE / "cases.json"
-    out.write_text(json.dumps(cases(), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    with open(out, "w", encoding="utf-8", newline="\n") as f:   # LF line endings (project policy)
+        f.write(json.dumps(cases(), indent=1, ensure_ascii=False) + "\n")
     print(f"wrote {out}")

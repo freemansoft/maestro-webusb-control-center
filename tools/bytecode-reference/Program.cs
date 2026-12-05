@@ -64,7 +64,9 @@ class Program
                 micro = Compile(c["source"], false),
                 mini = Compile(c["source"], true),
             });
-            File.WriteAllText(args[2], JsonSerializer.Serialize(results, new JsonSerializerOptions { WriteIndented = true }));
+            // LF line endings (project policy), not Windows' CRLF from Environment.NewLine.
+            string json = JsonSerializer.Serialize(results, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(args[2], json.Replace("\r\n", "\n") + "\n");
             return;
         }
         Console.Error.WriteLine("usage: dict | compile cases.json out.json");
