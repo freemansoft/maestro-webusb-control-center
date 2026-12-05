@@ -225,13 +225,31 @@ python3 tools/maestro_probe.py
   script like `samples/03d-pot-follow-gently.txt`), and leave "run at startup"
   off while testing.
 
+## Publishing
+
+The app is published at <https://freemansoft.com/maestro-control-center/>
+(`https://freemansoft.github.io/maestro-control-center/` redirects there), from
+the GitHub Pages repository [freemansoft.github.io](https://github.com/freemansoft/freemansoft.github.io),
+cloned next to this one. There's no build step: `web/` is the site, and every path
+in it is relative, so it works from a subfolder. To publish `main`:
+
+```bash
+tools/publish-pages.sh
+```
+
+It replaces `maestro-control-center/` in the Pages repository with `web/`, adds
+`samples/` and a `version.txt` naming this repository's commit, and commits nothing.
+Review it there, then commit and push; Pages serves it a minute or two later over
+https, which WebUSB needs.
+
 ## Planned work
 
 - Test the Script tab on the Micro Maestro 6: upload, run, step, restart at
   a subroutine, run at startup.
 - Turn a sequence into a script, so it can run on the Maestro by itself.
 - Mini Maestro support: decode their status reply and test on hardware.
-- Publish `web/` on GitHub Pages with a GitHub Actions workflow.
+- Publish automatically on merge to main (a GitHub Actions workflow), instead
+  of running `tools/publish-pages.sh` by hand.
 
 ## References
 
