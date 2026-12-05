@@ -256,7 +256,7 @@ It replaces `maestro-control-center/` in the Pages repository with `web/`, adds
 Review it there, then commit and push; Pages serves it a minute or two later over
 https, which WebUSB needs.
 
-The page shows which build is running at the right of its header, for example
+The page shows which build is running at the right of the status bar, for example
 **build f96a8d6 · Dec 4, 2026**, read from that `version.txt`; the commit links to
 GitHub. A copy run from `web/` has no `version.txt` and shows **local build**.
 
