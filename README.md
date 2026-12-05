@@ -29,7 +29,8 @@ are described but not yet decoded.
     `tests/script-compiler.test.mjs`); `script-commands.js`: every command,
     its stack effect and what it does, for the Script tab's command list and
     the doc; `scripts-panel.js`: the Script tab; `script-file.js`: opening
-    and saving script files;
+    and saving script files; `script-listing.js`: the listing, and which
+    source line an address is on;
   - `ui.js`: small helpers the panels share;
   - `connection.js`: WebUSB support check, device picker, opening the device,
     noticing an unplug;
@@ -127,22 +128,26 @@ What the app can't do, and why.
   files describe both from Pololu's SDK, but there's no Mini board to test
   with. Connected to a Mini, the page shows its name and serial number and
   reads or writes nothing else, rather than risk writing wrong settings.
-- **Scripts are untested on a board.**
+- **Scripts are only partly tested on a board.**
   - The Script tab edits a script, compiles it as you type (errors and
-    call-depth warnings with their line), opens and saves script files
-    (Chrome and Edge save back to the same file; dropping a file on the editor
-    opens it), uploads it, and runs, stops, steps or restarts it, showing the
-    running line and the stack. [samples/](samples/README.md) has scripts for
-    the test board below, including one program made smaller step by step. The upload and
-    the controls are tested only against a fake device
-    (`tests/maestro-script.test.mjs`, and the page in the browser with a
-    stand-in for WebUSB). Pololu's compiler (Bytecode.dll in
-    the SDK) is closed source and the bytecode isn't published; running the
-    DLL on test scripts mapped the encoding
+    call-depth warnings with their line), opens and saves script files (Chrome
+    and Edge save back to the same file; dropping a file on the editor opens
+    it), uploads it, and starts it (from the beginning or a subroutine),
+    stops, continues or steps it, showing the running line and the stack.
+    [samples/](samples/README.md) has scripts for the test board below,
+    including one program made smaller step by step.
+  - On the Micro Maestro 6 test board, upload, start and stop work (the board
+    confirmed each upload's SCRIPT_CRC); continue, step, starting at a
+    subroutine and run at startup haven't been tried there yet. Everything is
+    also tested against a fake device (`tests/maestro-script.test.mjs`, and
+    the page in the browser with a stand-in for WebUSB).
+  - Pololu's compiler (Bytecode.dll in the SDK) is closed source and the
+    bytecode isn't published; running the DLL on test scripts mapped the
+    encoding
     ([docs/maestro-script-bytecode.md](docs/maestro-script-bytecode.md)), and
-    the app's compiler matches the DLL's output for all 268 test scripts in
-    [tools/bytecode-reference](tools/bytecode-reference/README.md)
-    (`node --test`). No compiled script has been run on a board yet.
+    the app's compiler matches the DLL's output for every test script in
+    [tools/bytecode-reference](tools/bytecode-reference/README.md), the
+    samples included (`node --test`).
   - The Maestro stores only compiled bytecode and has no USB request to read
     it back, so the app can't show the script on the board. It compares the
     board's SCRIPT_CRC with the editor's script to say whether they match.
@@ -153,14 +158,19 @@ What the app can't do, and why.
   computer sleeps, and the Maestro won't play a sequence at power-up. To run
   on the Maestro by itself, a sequence has to be turned into a script; the
   app can't do that yet.
-- **Channel names, sequences and script source live in this browser.** The
-  Maestro doesn't store them, so the app keeps them (from an imported file,
-  the Sequences tab and the Script tab) in the browser's local storage for that serial number. Clearing site data
-  loses them, and another browser or computer doesn't see them.
+- **Scripts, sequences and channel names live in this browser, per board.**
+  The Maestro can't store them, so the app keeps them in the browser's local
+  storage, separately for each Maestro by serial number: connecting another
+  board shows that board's script and sequences. For scripts it's the editor's
+  latest text, which may differ from what was last uploaded, and the board
+  can't give its script back. Clearing site data loses them, and another
+  browser or computer doesn't see them, so save scripts to files (and
+  sequences with **Save sequences to file**) to keep them.
 - **Exported files have no script unless one was imported or written on the
   Script tab.** Because the script can't be read back, an export includes the
-  Script tab's script, which may not be the one on the board. Loading a file without one in Control Center may replace the
-  board's script with an empty one.
+  Script tab's script, which may not be the one on the board. Loading a file
+  without one in Control Center may replace the board's script with an empty
+  one.
 - **Settings import is checked only against files this app writes** and
   against Pololu's reader code, not yet against a file saved by Control
   Center.
@@ -244,8 +254,8 @@ https, which WebUSB needs.
 
 ## Planned work
 
-- Test the Script tab on the Micro Maestro 6: upload, run, step, restart at
-  a subroutine, run at startup.
+- Test the rest of the Script tab on the Micro Maestro 6: continue, step,
+  starting at a subroutine, run at startup.
 - Turn a sequence into a script, so it can run on the Maestro by itself.
 - Mini Maestro support: decode their status reply and test on hardware.
 - Publish automatically on merge to main (a GitHub Actions workflow), instead

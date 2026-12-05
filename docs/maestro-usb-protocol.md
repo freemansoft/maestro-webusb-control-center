@@ -80,7 +80,7 @@ Sizes are not reported by the device; the caller must know them.
 | 18, 19 | MINI_MAESTRO_SERVO_PERIOD | 1 + 2 | Mini; 24-bit, quarter-µs (SDK) |
 | 21 | ENABLE_PULLUPS | 1 | Mini 24 only (SDK) |
 | 22 | SCRIPT_CRC | 2 | `0xDEDC` on the test board (measured) |
-| 24 | SCRIPT_DONE | 1 | 1 = stopped (measured) |
+| 24 | SCRIPT_DONE | 1 | whether the script runs at startup: 0 runs it, 1 doesn't (SDK: copied to the live scriptDone on startup); 1 on the test board (measured) |
 | 25 | SERIAL_MINI_SSC_OFFSET | 1 | 0–254 (SDK) |
 | 26 | SERVO_MULTIPLIER | 1 | Mini; stored as multiplier − 1 (SDK) |
 | 30 + 9n | per-channel block | | below |

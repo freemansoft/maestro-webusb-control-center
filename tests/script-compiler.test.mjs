@@ -4,7 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { compileScript, crc16, ScriptError } from "../web/script-compiler.js";
+import { compileScript, crc16, ScriptError, OPCODES, COMPILER_ONLY } from "../web/script-compiler.js";
+import { COMMANDS } from "../web/script-commands.js";
+import { listing, lineAt } from "../web/script-listing.js";
 
 const golden = JSON.parse(readFileSync(new URL("../tools/bytecode-reference/golden.json", import.meta.url), "utf8"));
 
@@ -36,6 +38,11 @@ for (const c of golden) {
       assert.equal(result.crc, expected.crc);
       const subs = (list) => list.map((s) => `${s.name}@${s.address}=${s.opcode}`).sort();
       assert.deepEqual(subs(result.subroutines), subs(expected.subroutines));
+      // The table written to the board, built the SDK's way from Pololu's subroutines.
+      const table = new Uint8Array(256).fill(0xff);
+      for (const s of expected.subroutines)
+        if (s.opcode >= 0x80) table.set([s.address & 0xff, s.address >> 8], 2 * (s.opcode - 0x80));
+      assert.deepEqual([...result.subroutineTable], [...table]);
     });
   }
 }
@@ -89,18 +96,50 @@ test("call depth: cycles", () => {
   assert.deepEqual(messages("begin a repeat sub a begin 1 if return endif repeat"), []);
 });
 
-test("the command reference covers every command a script can use", async () => {
-  const { COMMANDS } = await import("../web/script-commands.js");
-  const { OPCODES } = await import("../web/script-compiler.js");
-  const compilerOnly = ["LITERAL", "LITERAL8", "LITERAL_N", "LITERAL8_N", "JUMP", "JUMP_Z", "CALL"];
-  assert.deepEqual(COMMANDS.map((c) => c.name).sort(), Object.keys(OPCODES).filter((n) => !compilerOnly.includes(n)).sort());
+test("the command reference covers every command a script can use", () => {
+  assert.deepEqual(COMMANDS.map((c) => c.name).sort(), Object.keys(OPCODES).filter((n) => !COMPILER_ONLY.has(n)).sort());
   for (const c of COMMANDS) assert.equal(c.opcode, OPCODES[c.name], c.name);
+  // Mini-only commands compile only for a Mini.
+  for (const c of COMMANDS.filter((c) => c.mini)) {
+    assert.throws(() => compileScript(c.name, { mini: false }), /Mini/, c.name);
+    assert.equal(compileScript(c.name, { mini: true }).bytecode[0], c.opcode, c.name);
+  }
 });
 
-test("subroutine table and listing", () => {
-  const r = compileScript("begin 4000 frame repeat\nsub frame\n  0 servo 500 delay\n  return");
+test("subroutine table, source lines and listing", () => {
+  const source = "begin 4000 frame repeat\nsub frame\n  0 servo 500 delay\n  return";
+  const r = compileScript(source);
   assert.equal(hex(r.bytecode), "01 A0 0F 80 06 00 00 02 00 2A 01 F4 01 08 05");
   assert.deepEqual([...r.subroutineTable.slice(0, 4)], [0x07, 0x00, 0xff, 0xff]);
   assert.ok(r.subroutineTable.slice(2).every((b) => b === 0xff));
   assert.deepEqual(r.lines.map(([line]) => line), [1, 1, 1, 3, 3, 3, 3, 4]);
+  assert.equal(listing(source, r), [
+    "0000: 01A00F80060000   -- begin 4000 frame repeat",
+    "0007:                  -- sub frame",
+    "0007: 02002A01F40108   --   0 servo 500 delay",
+    "000E: 05               --   return",
+    "",
+    "Subroutines:",
+    "Op    Address  Name",
+    "80    0007     FRAME",
+  ].join("\n"));
+  assert.equal(lineAt(r, 0), 1);
+  assert.equal(lineAt(r, 0x0a), 3);
+  assert.equal(lineAt(r, 0x0e), 4);
+  assert.equal(lineAt(r, 0x0f), "end (QUIT)");
+  assert.equal(lineAt(r, 0x20), null);
+});
+
+test("each model's script limits are the compiler's", async () => {
+  const { SCRIPT_LIMITS } = await import("../web/script-compiler.js");
+  const micro = (await import("../web/models/micro-maestro-6.js")).default;
+  const { miniMaestro } = await import("../web/models/mini-maestro.js");
+  const mini = miniMaestro({ productId: 0x8a, name: "Mini Maestro 12", channels: 12 });
+  for (const [model, limits] of [[micro, SCRIPT_LIMITS.micro], [mini, SCRIPT_LIMITS.mini]]) {
+    assert.equal(model.script.stack, limits.stack, model.name);
+    assert.equal(model.script.callStack, limits.callStack, model.name);
+    assert.equal(model.script.subroutines, limits.subroutines, model.name);
+  }
+  assert.deepEqual([micro.script.stack, micro.script.callStack, micro.script.subroutines], [32, 10, 127]);
+  assert.deepEqual([mini.script.stack, mini.script.callStack, mini.script.subroutines], [126, 126, Infinity]);
 });
