@@ -130,7 +130,7 @@ What the app can't do, and why.
   files describe both from Pololu's SDK, but there's no Mini board to test
   with. Connected to a Mini, the page shows its name and serial number and
   reads or writes nothing else, rather than risk writing wrong settings.
-- **Scripts are only partly tested on a board.**
+- **Scripts are tested on the Micro Maestro 6 only.**
   - The Script tab edits a script, compiles it as you type (errors and
     call-depth warnings with their line), opens and saves script files (Chrome
     and Edge save back to the same file; dropping a file on the editor opens
@@ -138,11 +138,13 @@ What the app can't do, and why.
     stops, continues or steps it, showing the running line and the stack.
     [samples/](samples/README.md) has scripts for the test board below,
     including one program made smaller step by step.
-  - On the Micro Maestro 6 test board, upload, start and stop work (the board
-    confirmed each upload's SCRIPT_CRC); continue, step, starting at a
-    subroutine and run at startup haven't been tried there yet. Everything is
-    also tested against a fake device (`tests/maestro-script.test.mjs`, and
-    the page in the browser with a stand-in for WebUSB).
+  - On the Micro Maestro 6 test board, everything on the Script tab works:
+    upload (the board confirmed each upload's SCRIPT_CRC), start, stop, step,
+    continue, starting at a subroutine with a number on the stack, and run at
+    startup. It's also tested against a fake device
+    (`tests/maestro-script.test.mjs`, and the page in the browser with a
+    stand-in for WebUSB). The Mini Maestros' upload has never run on a board,
+    and the page refuses to upload to them.
   - Pololu's compiler (Bytecode.dll in the SDK) is closed source and the
     bytecode isn't published; running the DLL on test scripts mapped the
     encoding
@@ -260,8 +262,6 @@ GitHub. A copy run from `web/` has no `version.txt` and shows **local build**.
 
 ## Planned work
 
-- Test the rest of the Script tab on the Micro Maestro 6: continue, step,
-  starting at a subroutine, run at startup.
 - Turn a sequence into a script, so it can run on the Maestro by itself.
 - Mini Maestro support: decode their status reply and test on hardware.
 - Publish automatically on merge to main (a GitHub Actions workflow), instead
