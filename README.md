@@ -1,21 +1,21 @@
 # Pololu Maestro Control Center for the web
 
 A browser version of Pololu's Maestro Control Center, talking to the Maestro
-over WebUSB. Work in progress: the Micro Maestro 6 works; the Mini Maestros
-are described but not yet decoded.
+over WebUSB. Work in progress: the Micro Maestro 6 and the Mini Maestro 18 have
+been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
 
 ## Status
 
 - `web/` is the web app, plain HTML and JavaScript modules with no build step:
   - `index.html` and `style.css`: the page, with four tabs: **Status**
-    (sliders, output buttons, live status and the log), **Sequences**,
+    (sliders, output buttons, a Mini's PWM output, live status and the log), **Sequences**,
     **Script** (the script editor, upload and run) and **Settings** (device,
     channels and settings files);
   - `app.js`: connecting, the shared status poll, saving and redrawing;
     `tabs.js`: the tabs;
   - `device-panel.js`, `channels-panel.js`, `controls-panel.js`,
     `status-panel.js`: the device settings, the stored channel settings, the
-    servo sliders and output buttons, and the live status;
+    servo sliders, output buttons and PWM output, and the live status;
   - `sequences-panel.js`, `sequence-player.js` and `sequence-file.js`: the
     Sequences tab, playing a sequence from the page, and the sequence data
     and files (no page code in the last two);
@@ -31,7 +31,8 @@ are described but not yet decoded.
     the doc; `scripts-panel.js`: the Script tab; `script-file.js`: opening
     and saving script files; `script-listing.js`: the listing, and which
     source line an address is on;
-  - `ui.js`: small helpers the panels share;
+  - `ui.js`: small helpers the panels share (reporting failures, the
+    detect-baud warning, help folds, tables, downloads);
   - `build-info.js`: which build is running, from `version.txt`, for the
     header;
   - `connection.js`: WebUSB support check, device picker, opening the device,
@@ -42,24 +43,36 @@ are described but not yet decoded.
     its own, never interleaved with another;
   - `models/`: one file per Maestro model with everything that differs
     between them (channels, modes and how they're stored, timing, script
-    limits, the status reply's layout).
+    limits, how status is read, the PWM channel, which inputs are analog, and
+    settings only one model has, such as the Mini 24's pull-ups);
+    `models/index.js` finds the model by USB product ID, and
+    `models/servo-status.js` decodes the per-channel status record every
+    model shares.
 
   It connects to a Maestro and shows its stored settings and live channel
   status. It writes only when you ask:
   - targets (SET_TARGET 0x85): a slider per Servo channel, off until you turn
     it on, and Low/High buttons per Output channel, always inside the
     channel's stored min and max;
+  - on a Mini Maestro, the hardware PWM output (SET_PWM 0x8A), while its
+    channel (8 on the Mini 12, 12 on the 18 and 24) is an Output: on or off, a
+    frequency (47.1, 11.8 or 2.94 kHz) and a duty from 0 to 100%;
   - stored settings (SET_PARAMETER 0x82, then REINITIALIZE 0x90): the device
     settings (serial mode, fixed baud rate, serial timeout, CRC, never sleep,
-    device number, Mini SSC offset, servos available, servo period), each
-    channel's mode (Servo, Input or Output), each servo's home, min, max,
+    device number, Mini SSC offset, servos available and servo period on the
+    Micro, servo period and multiplier on a Mini, pull-ups on the Mini 24),
+    each channel's mode (Servo, Input or Output, and Servo Multiplied on a
+    Mini), each servo's home, min, max,
     neutral, range, speed and accel, and each output's home (low, no change
     or high). Reinitializing turns every servo and output off for a moment;
     the page then sends each one back to its target, except a channel whose
     mode changed.
 
-  Input channels show their analog reading. Only the Micro Maestro 6 is
-  decoded.
+  Input channels show their analog reading, or high or low on the Mini
+  Maestros' digital-only inputs (channel 12 and up on the Mini 18 and 24). On
+  a Mini, the Status tab also shows performance flags. While the serial mode
+  is "UART, detect baud rate", the Status, Sequences and Settings tabs warn
+  that the Maestro sends no servo pulses until it receives 0xAA on RX.
 
   Sequences work as in Control Center, and the page plays them, not the
   Maestro. A sequence is a list of frames; each frame has a name, a
@@ -94,9 +107,9 @@ are described but not yet decoded.
   goes to the Script tab) and written back on the next export. Tested against files this
   page writes and against the SDK's reader code, not yet against a file from
   Control Center itself.
-- `tools/maestro_probe.py` reads the same values from Python with pyusb, as a
-  baseline to check the web page against.
-- `tools/maestro_set_channel_mode.py` sets one channel to Input, Output, or
+- `tools/maestro_probe.py` (Micro Maestro 6 only) reads the same values from
+  Python with pyusb, as a baseline to check the web page against.
+- `tools/maestro_set_channel_mode.py` (Micro Maestro 6 only) sets one channel to Input, Output, or
   Servo with factory settings. This **changes stored settings**. Without
   `--write` it only shows what would change. It reinitializes the Maestro,
   which turns servos off, and doesn't send their targets back.
@@ -104,11 +117,15 @@ are described but not yet decoded.
 - `tools/bytecode-reference/`: runs Pololu's script compiler on test scripts;
   its output, `golden.json`, is what the app's compiler is tested against.
 - `samples/`: sample scripts for the Script tab, one plain-text file each.
-- `tests/`: `node --test` from the repository root runs them (the compiler
-  against Pololu's, the upload against a fake Maestro, and the samples).
+- `tests/`: `node --test` from the repository root runs them: the compiler
+  against Pololu's, the script upload against a fake Micro, the Mini Maestros'
+  settings, status, PWM and Mini 24 pull-ups against a fake Mini (the fakes
+  are in `tests/fake-maestro.mjs`), the docs' command table, build info,
+  script files, and the samples.
 
-Tested on macOS with Chrome and a Micro Maestro 6 (firmware 1.04): the page
-opened the board and read its settings without claiming any USB interface.
+Tested on macOS with Chrome, a Micro Maestro 6 (firmware 1.04) and a Mini
+Maestro 18 (firmware 1.02): the page opened each board and read its settings
+without claiming any USB interface.
 Windows and Linux have not been tried.
 
 ## Limitations
@@ -125,26 +142,37 @@ What the app can't do, and why.
   this hasn't been tried. On Linux the user needs permission to open the
   device, normally from a udev rule like Pololu's; that hasn't been tried
   either.
-- **Micro Maestro 6 only.** The Mini Maestros (12, 18 and 24 channels) store
-  their channel modes differently and send a different status reply. The model
-  files describe both from Pololu's SDK, but there's no Mini board to test
-  with. Connected to a Mini, the page shows its name and serial number and
-  reads or writes nothing else, rather than risk writing wrong settings.
-- **Scripts are tested on the Micro Maestro 6 only.**
+- **Mini Maestro 12 and 24 untried.** The Mini Maestros store their channel
+  modes differently from the Micro and send their status in four replies. The
+  model files follow Pololu's SDK, and the replies' lengths were checked on a
+  Mini Maestro 18; the 12 and 24 use the same code but haven't been tried, and
+  the Settings tab says so when one is connected. The Mini 24's pull-up
+  setting hasn't been tried on any board.
+  The Status tab's PWM control works on the Mini 18 (an LED on channel 12
+  dims with the duty). The Maestro can't report its PWM setting, so the
+  control always starts off.
+- **Scripts are tested fully on the Micro Maestro 6, and partly on the Mini
+  Maestro 18.**
   - The Script tab edits a script, compiles it as you type (errors and
     call-depth warnings with their line), opens and saves script files (Chrome
     and Edge save back to the same file; dropping a file on the editor opens
     it), uploads it, and starts it (from the beginning or a subroutine),
     stops, continues or steps it, showing the running line and the stack.
-    [samples/](samples/README.md) has scripts for the test board below,
-    including one program made smaller step by step.
+    [samples/](samples/README.md) has scripts for the Micro Maestro 6 test
+    board below (09 is for a Mini), including one program made smaller step
+    by step.
   - On the Micro Maestro 6 test board, everything on the Script tab works:
     upload (the board confirmed each upload's SCRIPT_CRC), start, stop, step,
     continue, starting at a subroutine with a number on the stack, and run at
     startup. It's also tested against a fake device
     (`tests/maestro-script.test.mjs`, and the page in the browser with a
-    stand-in for WebUSB). The Mini Maestros' upload has never run on a board,
-    and the page refuses to upload to them.
+    stand-in for WebUSB).
+  - On the Mini Maestro 18 test board, scripts uploaded (8 KB memory, the
+    subroutine table at block 512), started and ran: a loop blinking an LED
+    on channel 12, and the Mini-only `pwm` command dimming it. `peek`, `poke`
+    and `serial_send_byte` compile as Pololu's compiler does but haven't run
+    on a board. Stepping, subroutines and run at startup haven't been
+    tried on a Mini.
   - Pololu's compiler (Bytecode.dll in the SDK) is closed source and the
     bytecode isn't published; running the DLL on test scripts mapped the
     encoding
@@ -178,6 +206,15 @@ What the app can't do, and why.
 - **Settings import is checked only against files this app writes** and
   against Pololu's reader code, not yet against a file saved by Control
   Center.
+- **Settings files must match the board's channel count.** A settings file
+  made for a different Maestro, such as an 18-channel file on a Mini Maestro 12,
+  is refused ("The file has 18 channels; the Mini Maestro 12 has 12."). Pololu's
+  Control Center instead drops the extra channels or gives the missing ones
+  default settings, with a warning. To move settings between models, edit the
+  file's `<Channel>` list to match first. Between a Micro and a Mini, the
+  `<Channels>` timing attributes differ too (ServosAvailable and ServoPeriod
+  on the Micro, MiniMaestroServoPeriod and ServoMultiplier on a Mini), and the
+  file is refused until they match the board.
 - **No firmware upgrades.** Upgrading uses the Maestro's bootloader, a
   separate USB mode whose protocol isn't in Pololu's USB SDK. Use Pololu's
   Control Center for that.
@@ -214,6 +251,8 @@ served over http(s); opening `index.html` as a file doesn't work.
 
 ## Running the Python probe
 
+For the Micro Maestro 6 only: the Python tools look for its USB product ID.
+
 ```bash
 pip install pyusb libusb-package
 python3 tools/maestro_probe.py
@@ -221,7 +260,8 @@ python3 tools/maestro_probe.py
 
 ## Test hardware
 
-- Micro Maestro 6, serial number 00012381, firmware 1.04.
+Micro Maestro 6, serial number 00012381, firmware 1.04:
+
 - Servos on channels 0 and 1, a potentiometer on channel 4, and a wire from
   channel 5's signal pin to channel 3's signal pin to check outputs (channels
   numbered 0 to 5).
@@ -238,6 +278,30 @@ python3 tools/maestro_probe.py
   ran without resets. For two servos, use a separate servo supply (or a gentler
   script like `samples/03d-pot-follow-gently.txt`), and leave "run at startup"
   off while testing.
+
+Mini Maestro 18, serial number 00516883, firmware 1.02, at factory settings when
+first connected (every channel Servo, 20 ms period, serial mode UART detect baud
+rate, in which it sends no servo pulses until it receives 0xAA on RX: set it to
+USB Dual Port for servos to move):
+
+- A potentiometer on channel 0 (outer legs to 5V (out) and GND), a servo on
+  channel 1, an LED with a resistor on channel 12 (the PWM channel), a wire
+  from channel 14's signal pin to channel 15's, and a wire from channel 16's
+  signal pin to the servo power bus.
+- Power: USB, 9 V on VIN and GND (the processor only), and 5 V on one
+  channel's + and − pins, which powers the whole servo bus (USB doesn't power a
+  Mini's servo bus). The VSRV=VIN jumper is off: with it on, the 9 V would
+  reach the servos.
+- Changed with the web page: serial mode USB Dual Port (with UART detect baud
+  rate the servo didn't move); channel 0 Input, channel 12 Output, channel 14
+  Output, channel 15 Input (set 15 before 14, so the wire never joins two
+  outputs), channel 16 Input. Remove the wires before setting 14, 15 or 16 to
+  Servo or Output.
+- Tried on it: settings, live status, the pot (0–1023), digital input (0 and
+  1023), outputs, script upload and run, PWM (the LED dims), and the servo on
+  channel 1, as Servo and as Servo Multiplied (it moved with multiplier 3, a
+  pulse every 60 ms, and not at all with 4 or 5).
+- A script was uploaded and left on the board.
 
 ## Publishing
 
@@ -263,7 +327,7 @@ GitHub. A copy run from `web/` has no `version.txt` and shows **local build**.
 ## Planned work
 
 - Turn a sequence into a script, so it can run on the Maestro by itself.
-- Mini Maestro support: decode their status reply and test on hardware.
+- Mini Maestros: try a Mini 12 and a Mini 24.
 - Publish automatically on merge to main (a GitHub Actions workflow), instead
   of running `tools/publish-pages.sh` by hand.
 
@@ -293,8 +357,9 @@ The sources this app was built from, most useful first.
   [8 Writing PC Software to Control the Maestro](https://www.pololu.com/docs/0j40/all#8).
 - [Pololu USB Software Development Kit page](https://www.pololu.com/docs/0J41):
   Pololu's description of the SDK.
-- [Micro Maestro 6-Channel USB Servo Controller](https://www.pololu.com/product/1350):
-  the board this was tested on.
+- [Micro Maestro 6-Channel USB Servo Controller](https://www.pololu.com/product/1350)
+  and [Mini Maestro 18-Channel USB Servo Controller](https://www.pololu.com/product/1354):
+  the boards this was tested on.
 - [WebUSB API on MDN](https://developer.mozilla.org/en-US/docs/Web/API/WebUSB_API)
   and the [WebUSB specification](https://wicg.github.io/webusb/): the browser
   side (`requestDevice`, `controlTransferIn`/`Out`).
@@ -309,5 +374,5 @@ MIT; see [LICENSE](LICENSE).
 ## Notes
 
 See [docs/maestro-usb-protocol.md](docs/maestro-usb-protocol.md) for the USB
-protocol, which values were measured on the board, and which come from
+protocol, which values were measured on the Micro 6 or the Mini 18, and which come from
 Pololu's USB SDK source and are not yet checked.
