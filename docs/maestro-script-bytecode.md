@@ -15,8 +15,10 @@ rejects (`node --test` from the repository root). Its error messages are its own
 
 The upload side comes from the SDK's `Usc.cs`, which has source. On the Micro Maestro 6 test
 board, all of it works: upload (the board confirmed each upload's SCRIPT_CRC), start, stop,
-step, continue, starting at a subroutine with a number on the stack, and run at startup. The
-Mini Maestros' upload (table at block 512) hasn't run on a board.
+step, continue, starting at a subroutine with a number on the stack, and run at startup. On
+the Mini Maestro 18 test board, scripts uploaded (table at block 512), started and ran: a
+blinking LED, and `pwm` dimming an LED; stepping, subroutines and run at startup haven't
+been tried on a Mini, nor `peek`, `poke` or `serial_send_byte`.
 
 Language reference: [6 The Maestro Scripting Language](https://www.pololu.com/docs/0J40/6),
 in particular [6.b Command Reference](https://www.pololu.com/docs/0J40/6.b),
@@ -293,7 +295,7 @@ then reads SCRIPT_CRC back to check it. It checks the size and that the script w
 for this kind of Maestro before erasing anything. `startScript`, `stopScript`, `stepScript`
 and `restartScript(subroutine, parameter)` do the rest. `tests/maestro-script.test.mjs`
 checks the requests against a fake Micro; on the Micro Maestro 6 test board, every one of
-them works.
+them works, and on the Mini Maestro 18, upload, start and run do.
 
 ## Limits (6.d)
 
