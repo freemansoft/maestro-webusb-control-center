@@ -1,0 +1,14 @@
+compiled for the Micro Maestro
+
+# Blinks the red LED once per second.            │ #
+begin                                            │ empty
+  led_on                                         │ empty
+  100 delay                                      │ delay(ms 100) → empty
+                                                 ↳ delay ms 100
+  led_off                                        │ empty
+  900 delay                                      │ delay(ms 900) → empty
+                                                 ↳ delay ms 900
+repeat                                           │ ↻ same stack each pass
+                                                 │
+
+warnings: none

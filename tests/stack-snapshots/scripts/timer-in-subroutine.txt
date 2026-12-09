@@ -1,0 +1,5 @@
+now 50 delay now minus
+quit
+sub now
+  get_ms
+  return

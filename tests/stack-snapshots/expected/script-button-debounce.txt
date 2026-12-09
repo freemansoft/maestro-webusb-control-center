@@ -1,0 +1,83 @@
+compiled for the Micro Maestro
+
+goto main_loop    # Run the main loop when the script starts (see below). │ empty
+                                                 │
+ # This subroutine returns 1 if the button is pressed, 0 otherwise. │ #
+ # To convert the input value (0-1023) to a digital value (0 or 1) representing │ #
+ # the state of the button, we make a comparison to an arbitrary threshold (500). │ #
+ # This subroutine puts a logical value of 1 or a 0 on the stack, depending │ #
+ # on whether the button is pressed or not.      │ #
+ sub button                                      │ takes nothing · gives pos(ch 18) < 500
+   18 get_position 500 less_than                 │ pos(ch 18) < 500
+   return                                        │ returns · leaves pos(ch 18) < 500
+                                                 │
+ # This subroutine uses the BUTTON subroutine above to wait for a button press, │ #
+ # including a small delay to eliminate noise or bounces on the input. │ #
+ sub wait_for_button_press                       │ takes nothing · gives nothing
+   wait_for_button_open_10ms                     │ wait_for_button_open_10ms() → empty
+                                                 ↳ wait_for_button_open_10ms
+   wait_for_button_closed_10ms                   │ wait_for_button_closed_10ms() → empty
+                                                 ↳ wait_for_button_closed_10ms
+   return                                        │ returns · leaves nothing
+                                                 │
+ # Wait for the button to be NOT pressed for at least 10 ms. │ #
+ sub wait_for_button_open_10ms                   │ takes nothing · gives nothing
+   get_ms # put the current time on the stack    │ ms1   (ms1 = the time now, in ms)
+                                                 ↳ ms1 = the time now, in ms
+   begin                                         │ n1   (n1 starts as ms1, then n2 each pass)
+                                                 ↳ n1 starts as ms1, then n2 each pass
+     # reset the time on the stack if it is pressed │ #
+     button                                      │ button() → n1 · pos(ch 18) < 500
+                                                 ↳ button
+     if                                          │ n1
+       drop get_ms                               │ ms2   (ms2 = the time now, in ms)
+                                                 ↳ ms2 = the time now, in ms
+     else                                        │ n1
+       get_ms over minus 10 greater_than         │ n1 · (ms3 − n1) > 10   (ms3 = the time now, in ms)
+                                                 ↳ ms3 = the time now, in ms
+       if drop return endif                      │ n1
+     endif                                       │ n2   (n2 is ms2 or n1)
+                                                 ↳ n2 is ms2 or n1
+   repeat                                        │ ↻ same stack each pass
+                                                 │
+ # Wait for the button to be pressed for at least 10 ms. │ #
+ sub wait_for_button_closed_10ms                 │ takes nothing · gives nothing
+   get_ms                                        │ ms4   (ms4 = the time now, in ms)
+                                                 ↳ ms4 = the time now, in ms
+   begin                                         │ n3   (n3 starts as ms4, then n4 each pass)
+                                                 ↳ n3 starts as ms4, then n4 each pass
+     # reset the time on the stack if it is not pressed │ #
+     button                                      │ button() → n3 · pos(ch 18) < 500
+                                                 ↳ button
+     if                                          │ n3
+       get_ms over minus 10 greater_than         │ n3 · (ms5 − n3) > 10   (ms5 = the time now, in ms)
+                                                 ↳ ms5 = the time now, in ms
+       if drop return endif                      │ n3
+     else                                        │ n3
+       drop get_ms                               │ ms6   (ms6 = the time now, in ms)
+                                                 ↳ ms6 = the time now, in ms
+     endif                                       │ n4   (n4 is n3 or ms6)
+                                                 ↳ n4 is n3 or ms6
+   repeat                                        │ ↻ same stack each pass
+                                                 │
+ # An example of how to use wait_for_button_press is shown below: │ #
+                                                 │
+ # Uses WAIT_FOR_BUTTON_PRESS to allow a user to step through │ #
+ # a sequence of positions on servo 1.           │ #
+ main_loop:                                      │ empty
+ begin                                           │ empty
+   4000 frame                                    │ frame(4000) → empty
+                                                 ↳ frame 4000: servo target 4000, channel 1
+   8000 frame                                    │ frame(8000) → empty
+                                                 ↳ frame 8000: servo target 8000, channel 1
+ repeat                                          │ ↻ same stack each pass
+                                                 │
+ sub frame                                       │ takes x · gives nothing
+   wait_for_button_press                         │ wait_for_button_press() → x
+                                                 ↳ wait_for_button_press
+   1 servo                                       │ servo(target x, channel 1) → empty
+                                                 ↳ servo target x, channel 1
+   return                                        │ returns · leaves nothing
+                                                 │
+
+warnings: none

@@ -1,0 +1,38 @@
+compiled for the Micro Maestro
+
+begin                                            │ empty
+  4000 0 300 servo_range                         │ servo_range(4000, 0, 300) → empty
+                                                 ↳ servo_range 4000, 0, 300: servo target 4000, channel 0
+  6000 300 600 servo_range                       │ servo_range(6000, 300, 600) → empty
+                                                 ↳ servo_range 6000, 300, 600: servo target 6000, channel 0
+  8000 600 1023 servo_range                      │ servo_range(8000, 600, 1023) → empty
+                                                 ↳ servo_range 8000, 600, 1023: servo target 8000, channel 0
+repeat                                           │ ↻ same stack each pass
+                                                 │
+sub servo_range                                  │ takes a b c · gives nothing
+  pot 2 pick less_than logical_not    # >= low   │ pot() → a · b · c · not (pos(ch 1) < b)
+                                                 ↳ pot
+  pot 2 pick greater_than logical_not # <= high  │ pot() → a · b · c · not (pos(ch 1) < b) · not (pos(ch 1) > c)
+                                                 ↳ pot
+  logical_and                                    │ a · b · c · (not …) and (not …)
+  if                                             │ a · b · c
+    begin                                        │ a · b · c
+      pot 2 pick 10 minus less_than logical_not   # >= low - 10 │ pot() → a · b · c · not (pos(ch 1) < (b − 10))
+                                                 ↳ pot
+      pot 2 pick 10 plus greater_than logical_not # <= high + 10 │ pot() → a · b · c · not (pos(ch 1) < (b − 10)) · not (pos(ch 1) > (c + 10))
+                                                 ↳ pot
+      logical_and                                │ a · b · c · (not …) and (not …)
+    while                                        │ a · b · c
+      2 pick 0 servo                             │ servo(target a, channel 0) → a · b · c
+                                                 ↳ servo target a, channel 0
+    repeat                                       │ ↻ same stack each pass
+  endif                                          │ a · b · c
+  drop drop drop                                 │ empty
+  return                                         │ returns · leaves nothing
+                                                 │
+sub pot                                          │ takes nothing · gives pos(ch 1)
+  1 get_position                                 │ pos(ch 1)
+  return                                         │ returns · leaves pos(ch 1)
+                                                 │
+
+warnings: none

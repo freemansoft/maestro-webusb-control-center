@@ -1,0 +1,27 @@
+compiled for the Mini Maestro
+
+# Mini Maestro 12, 18 and 24 only: sends Mini SSC commands out of TX. │ #
+# On a Micro Maestro this doesn't compile: SERIAL_SEND_BYTE is Mini-only. │ #
+# Each command is 0xFF, the servo number, then the position (0-254). │ #
+begin                                            │ empty
+  0 127 mini_ssc 1000 delay                      │ mini_ssc(0, 127), delay(ms 1000) → empty
+                                                 ↳ mini_ssc 0, 127: serial_send_byte byte 255; serial_send_byte byte 0; serial_send_byte byte 127
+                                                 ↳ delay ms 1000
+  0 254 mini_ssc 1000 delay                      │ mini_ssc(0, 254), delay(ms 1000) → empty
+                                                 ↳ mini_ssc 0, 254: serial_send_byte byte 255; serial_send_byte byte 0; serial_send_byte byte 254
+                                                 ↳ delay ms 1000
+repeat                                           │ ↻ same stack each pass
+                                                 │
+# Takes servo, position.                         │ #
+sub mini_ssc                                     │ takes a b · gives nothing
+  swap                                           │ b · a
+  0xFF serial_send_byte                          │ serial_send_byte(byte 255) → b · a
+                                                 ↳ serial_send_byte byte 255
+  serial_send_byte                               │ serial_send_byte(byte a) → b
+                                                 ↳ serial_send_byte byte a
+  serial_send_byte                               │ serial_send_byte(byte b) → empty
+                                                 ↳ serial_send_byte byte b
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none

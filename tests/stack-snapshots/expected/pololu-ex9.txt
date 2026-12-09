@@ -1,0 +1,11 @@
+compiled for the Micro Maestro
+
+begin                                            │ empty
+  1 get_position    # get the value of the pot, 0-1023 │ pos(ch 1)
+  4 times 4000 plus # scale it to 4000-8092, approximately 1-2 ms │ (pos(ch 1) × 4) + 4000
+  0 servo           # set servo 0 based to the value │ servo(target (pos(ch 1) × 4) + 4000, channel 0) → empty
+                                                 ↳ servo target (pos(ch 1) × 4) + 4000, channel 0
+repeat                                           │ ↻ same stack each pass
+                                                 │
+
+warnings: none

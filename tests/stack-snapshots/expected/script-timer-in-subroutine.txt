@@ -1,0 +1,16 @@
+compiled for the Micro Maestro
+
+now 50 delay now minus                           │ now(), delay(ms 50), now() → ms1 − ms2   (ms1 = the time when the 1st now reads it, in ms; ms2 = the time when the 2nd now reads it, in ms)
+                                                 ↳ ms1 = the time when the 1st now reads it, in ms
+                                                 ↳ ms2 = the time when the 2nd now reads it, in ms
+                                                 ↳ now
+                                                 ↳ delay ms 50
+                                                 ↳ now
+quit                                             │ stops
+sub now                                          │ takes nothing · gives ms3
+  get_ms                                         │ ms3   (ms3 = the time now, in ms)
+                                                 ↳ ms3 = the time now, in ms
+  return                                         │ returns · leaves ms3
+                                                 │
+
+warnings: none

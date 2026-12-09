@@ -1,0 +1,83 @@
+compiled for the Micro Maestro
+
+### Sequence subroutines: ###                    │ #
+                                                 │
+# Flat-Line                                      │ #
+                                                 │
+sub FlatLine                                     │ takes nothing · gives nothing
+                                                 │
+  500 5888 5888 5888 0 0 0 frame_0..5 # Frame 0  │ frame_0..5(500, 5888, 5888, 5888, 0, 0, 0) → empty
+                                                 ↳ frame_0..5 500, 5888, 5888, 5888, 0, 0, 0: servo target 0, channel 5; servo target 0, channel 4; servo target 0, channel 3; servo target 5888, channel 2; …
+  500 delay # Frame 1                            │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+                                                 │
+return                                           │ returns · leaves nothing
+# Increased Heart Rate                           │ #
+                                                 │
+sub Increased_Heart_Rate                         │ takes nothing · doesn't return
+begin                                            │ empty
+  500 5888 5120 5888 0 0 0 frame_0..5 # Frame 0  │ frame_0..5(500, 5888, 5120, 5888, 0, 0, 0) → empty
+                                                 ↳ frame_0..5 500, 5888, 5120, 5888, 0, 0, 0: servo target 0, channel 5; servo target 0, channel 4; servo target 0, channel 3; servo target 5888, channel 2; …
+  500 6656 frame_1 # Frame 1                     │ frame_1(500, 6656) → empty
+                                                 ↳ frame_1 500, 6656: servo target 6656, channel 1; delay ms 500
+  500 5120 frame_1 # Frame 2                     │ frame_1(500, 5120) → empty
+                                                 ↳ frame_1 500, 5120: servo target 5120, channel 1; delay ms 500
+  500 6656 frame_1 # Frame 3                     │ frame_1(500, 6656) → empty
+                                                 ↳ frame_1 500, 6656: servo target 6656, channel 1; delay ms 500
+repeat                                           │ ↻ same stack each pass
+                                                 │
+# Regular Heart Rate                             │ #
+                                                 │
+sub Regular_Heart_Rate                           │ takes nothing · doesn't return
+                                                 │
+  500 5120 5120 5120 0 0 0 frame_0..5 # Frame 1  │ frame_0..5(500, 5120, 5120, 5120, 0, 0, 0) → empty
+                                                 ↳ frame_0..5 500, 5120, 5120, 5120, 0, 0, 0: servo target 0, channel 5; servo target 0, channel 4; servo target 0, channel 3; servo target 5120, channel 2; …
+  500 6656 6656 6656 frame_0..2 # Frame 2        │ frame_0..2(numbers until they run out) → …
+                                                 ↳ frame_0..2: keeps taking numbers until the stack runs out
+  500 5120 5120 5120 frame_0..2 # Frame 2        │ ⚠ never runs
+                                                 ↳ This never runs: the code before it doesn't lead here (a loop that never ends, or QUIT, comes first), and nothing jumps here.
+  500 6656 6656 6656 frame_0..2 # Frame 3        │ never runs
+                                                 │
+return                                           │ never runs
+                                                 │
+sub frame_0..5                                   │ takes a b c d e f g · gives nothing
+  5 servo                                        │ servo(target g, channel 5) → a · b · c · d · e · f
+                                                 ↳ servo target g, channel 5
+  4 servo                                        │ servo(target f, channel 4) → a · b · c · d · e
+                                                 ↳ servo target f, channel 4
+  3 servo                                        │ servo(target e, channel 3) → a · b · c · d
+                                                 ↳ servo target e, channel 3
+  2 servo                                        │ servo(target d, channel 2) → a · b · c
+                                                 ↳ servo target d, channel 2
+  1 servo                                        │ servo(target c, channel 1) → a · b
+                                                 ↳ servo target c, channel 1
+  0 servo                                        │ servo(target b, channel 0) → a
+                                                 ↳ servo target b, channel 0
+  delay                                          │ delay(ms a) → empty
+                                                 ↳ delay ms a
+  return                                         │ returns · leaves nothing
+                                                 │
+sub frame_1                                      │ takes a b · gives nothing
+  1 servo                                        │ servo(target b, channel 1) → a
+                                                 ↳ servo target b, channel 1
+  delay                                          │ delay(ms a) → empty
+                                                 ↳ delay ms a
+  return                                         │ returns · leaves nothing
+                                                 │
+sub frame_0..2                                   │ takes ? (a loop keeps taking numbers) · doesn't return
+begin                                            │ …
+  2 servo                                        │ servo(target ?, channel 2) → …
+                                                 ↳ servo target ?, channel 2
+  1 servo                                        │ servo(target ?, channel 1) → …
+                                                 ↳ servo target ?, channel 1
+  0 servo                                        │ servo(target ?, channel 0) → …
+                                                 ↳ servo target ?, channel 0
+  delay                                          │ delay(ms ?) → …
+                                                 ↳ delay ms ?
+  repeat                                         │ ⚠ loop: −4 each pass
+                                                 ↳ Each time round this loop the stack loses 4, so it runs out.
+                                                 │
+
+warnings:
+  line 27: This never runs: the code before it doesn't lead here (a loop that never ends, or QUIT, comes first), and nothing jumps here.
+  line 53: Each time round this loop the stack loses 4, so it runs out.

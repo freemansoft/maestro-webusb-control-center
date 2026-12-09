@@ -5,10 +5,9 @@
 // Run from the repository root with:  node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Maestro } from "../web/maestro.js";
 import { settingsFromMaestro, settingsToMaestro } from "../web/settings-file.js";
 import { modelFor, isKnownModel } from "../web/models/index.js";
-import { fakeMini } from "./fake-maestro.mjs";
+import { fakeMini, connect } from "./fake-maestro.mjs";
 
 const CHANNELS = 18;
 
@@ -29,7 +28,7 @@ test("the Mini models are known and supported", () => {
 test("status takes four requests and decodes the stacks and channels", async () => {
   const device = fakeMini({ stack: [5, -2], callStack: [0x0123], flags: 0b101 });
   device.targets[3] = 6000;
-  const maestro = new Maestro(device, { log: () => {} });
+  const maestro = connect(device);
   const v = await maestro.getVariables();
   assert.deepEqual(device.requests, [0x83, 0x87, 0x88, 0x89]);
   assert.equal(v.bytes, 8 + 126 + 4 + 2);
@@ -50,11 +49,11 @@ test("a short GET_SERVO_SETTINGS reply is an error, not a wrong table", async ()
     const r = await inner(setup, length);
     return setup.request === 0x87 ? { status: "ok", data: new DataView(r.data.buffer, 0, 120) } : r;
   };
-  await assert.rejects(new Maestro(device, { log: () => {} }).getVariables(), /GET_SERVO_SETTINGS: 120 bytes, expected 126/);
+  await assert.rejects(connect(device).getVariables(), /GET_SERVO_SETTINGS: 120 bytes, expected 126/);
 });
 
 test("factory settings read as the board's: 20 ms period, multiplier 1, all Servo", async () => {
-  const maestro = new Maestro(fakeMini(), { log: () => {} });
+  const maestro = connect(fakeMini());
   const s = await maestro.readSettings();
   assert.deepEqual(s.device.timing, { miniMaestroServoPeriod: 80000, servoMultiplier: 1 });
   assert.equal(maestro.model.timing.periodMs(s.device.timing), 20);
@@ -65,7 +64,7 @@ test("factory settings read as the board's: 20 ms period, multiplier 1, all Serv
 
 test("modes are written two bits per channel, and Servo Multiplied keeps its target", async () => {
   const device = fakeMini();
-  const maestro = new Maestro(device, { log: () => {} });
+  const maestro = connect(device);
   await maestro.readSettings();
   device.targets[2] = 6000;
   await maestro.saveMode(13, "Input");
@@ -87,7 +86,7 @@ test("modes are written two bits per channel, and Servo Multiplied keeps its tar
 
 test("servo period and multiplier round-trip through their parameters", async () => {
   const device = fakeMini();
-  const maestro = new Maestro(device, { log: () => {} });
+  const maestro = connect(device);
   const s = await maestro.readSettings();
   await maestro.saveDeviceSettings({ ...s.device, timing: { miniMaestroServoPeriod: 0x123456, servoMultiplier: 4 } });
   const t = (await maestro.readSettings()).device.timing;
@@ -97,7 +96,7 @@ test("servo period and multiplier round-trip through their parameters", async ()
 
 test("a Mini 24 reads and writes ENABLE_PULLUPS, and settings files carry it", async () => {
   const device = fakeMini({ channels: 24, productId: 0x008c });
-  const maestro = new Maestro(device, { log: () => {} });
+  const maestro = connect(device);
   const s = await maestro.readSettings();
   assert.equal(s.device.enablePullups, 0);
   await maestro.saveDeviceSettings({ ...s.device, enablePullups: 1 });
@@ -110,7 +109,7 @@ test("a Mini 24 reads and writes ENABLE_PULLUPS, and settings files carry it", a
 
 test("PWM: SET_PWM sends on time and period; off is target 0 on the PWM channel", async () => {
   const device = fakeMini(), sent = device.log;
-  const maestro = new Maestro(device, { log: () => {} });
+  const maestro = connect(device);
   await maestro.setPwmSoon(2040, 4080);
   assert.deepEqual(sent, [[0x8a, 2040, 4080]]);
   // Only the latest of several quick changes is sent, and turning off cancels a queued one.
@@ -124,5 +123,5 @@ test("PWM: SET_PWM sends on time and period; off is target 0 on the PWM channel"
   assert.deepEqual(sent, [[0x85, 0, 12]]);
   await assert.rejects(maestro.setPwmSoon(5000, 4080), /on time must be 0–4080/);
   await assert.rejects(maestro.setPwmSoon(0, 20000), /period must be 1–16384/);
-  await assert.rejects(new Maestro({ ...device, productId: 0x0089 }, { log: () => {} }).setPwmSoon(1, 4080), /has no PWM output/);
+  await assert.rejects(connect({ ...device, productId: 0x0089 }).setPwmSoon(1, 4080), /has no PWM output/);
 });

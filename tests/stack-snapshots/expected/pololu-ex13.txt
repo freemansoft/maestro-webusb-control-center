@@ -1,0 +1,60 @@
+compiled for the Micro Maestro
+
+begin                                            │ empty
+  button_a if sequence_a endif                   │ button_a(), sequence_a() → empty
+                                                 ↳ button_a
+                                                 ↳ sequence_a: servo target 4000, channel 3; delay ms 1000; servo target 6000, channel 3; delay ms 500
+  button_b if sequence_b endif                   │ button_b(), sequence_b() → empty
+                                                 ↳ button_b
+                                                 ↳ sequence_b: servo target 8000, channel 4; delay ms 900; servo target 7000, channel 4; delay ms 900; …
+  button_c if sequence_c endif                   │ button_c(), sequence_c() → empty
+                                                 ↳ button_c
+                                                 ↳ sequence_c: speed speed 10, channel 4; servo target 7000, channel 4; delay ms 3000; servo target 6000, channel 4; …
+repeat                                           │ ↻ same stack each pass
+                                                 │
+sub button_a                                     │ takes nothing · gives pos(ch 0) < 500
+  0 get_position 500 less_than                   │ pos(ch 0) < 500
+  return                                         │ returns · leaves pos(ch 0) < 500
+                                                 │
+sub button_b                                     │ takes nothing · gives pos(ch 1) < 500
+  1 get_position 500 less_than                   │ pos(ch 1) < 500
+  return                                         │ returns · leaves pos(ch 1) < 500
+                                                 │
+sub button_c                                     │ takes nothing · gives pos(ch 2) < 500
+  2 get_position 500 less_than                   │ pos(ch 2) < 500
+  return                                         │ returns · leaves pos(ch 2) < 500
+                                                 │
+sub sequence_a                                   │ takes nothing · gives nothing
+  4000 3 servo 1000 delay                        │ servo(target 4000, channel 3), delay(ms 1000) → empty
+                                                 ↳ servo target 4000, channel 3
+                                                 ↳ delay ms 1000
+  6000 3 servo 500 delay                         │ servo(target 6000, channel 3), delay(ms 500) → empty
+                                                 ↳ servo target 6000, channel 3
+                                                 ↳ delay ms 500
+  return                                         │ returns · leaves nothing
+                                                 │
+sub sequence_b                                   │ takes nothing · gives nothing
+  8000 4 servo 900 delay                         │ servo(target 8000, channel 4), delay(ms 900) → empty
+                                                 ↳ servo target 8000, channel 4
+                                                 ↳ delay ms 900
+  7000 4 servo 900 delay                         │ servo(target 7000, channel 4), delay(ms 900) → empty
+                                                 ↳ servo target 7000, channel 4
+                                                 ↳ delay ms 900
+  6000 4 servo 900 delay                         │ servo(target 6000, channel 4), delay(ms 900) → empty
+                                                 ↳ servo target 6000, channel 4
+                                                 ↳ delay ms 900
+  return                                         │ returns · leaves nothing
+                                                 │
+sub sequence_c                                   │ takes nothing · gives nothing
+  10 4 speed                                     │ speed(speed 10, channel 4) → empty
+                                                 ↳ speed speed 10, channel 4
+  7000 4 servo 3000 delay                        │ servo(target 7000, channel 4), delay(ms 3000) → empty
+                                                 ↳ servo target 7000, channel 4
+                                                 ↳ delay ms 3000
+  6000 4 servo 3000 delay                        │ servo(target 6000, channel 4), delay(ms 3000) → empty
+                                                 ↳ servo target 6000, channel 4
+                                                 ↳ delay ms 3000
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none

@@ -1,0 +1,15 @@
+compiled for the Micro Maestro
+
+# Blink the Maestro's red LED: on for 0.1 s, off for 0.9 s, forever. │ #
+# The simplest script: no servos needed, so it's safe on any board. │ #
+begin                                            │ empty
+  led_on                                         │ empty
+  100 delay                                      │ delay(ms 100) → empty
+                                                 ↳ delay ms 100
+  led_off                                        │ empty
+  900 delay                                      │ delay(ms 900) → empty
+                                                 ↳ delay ms 900
+repeat                                           │ ↻ same stack each pass
+                                                 │
+
+warnings: none

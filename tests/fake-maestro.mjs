@@ -8,7 +8,12 @@
 //   requests  every request number, in and out, in order
 // REINITIALIZE (0x90) is recorded but changes nothing; a real board turns targets off.
 
+import { Maestro } from "../web/maestro.js";
+
 const u16 = (v) => [v & 0xff, (v >> 8) & 0xff];
+
+// A Maestro on a fake device, with its log thrown away.
+export const connect = (device) => new Maestro(device, { log: () => {} });
 
 function fakeMaestro({ productId, channels, subroutineOffsetBlocks, serialNumber, status }) {
   const device = {

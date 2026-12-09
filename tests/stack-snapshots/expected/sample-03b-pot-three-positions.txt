@@ -1,0 +1,22 @@
+compiled for the Micro Maestro
+
+# The potentiometer on channel 4 picks one of three positions for servo 0: │ #
+# low third 1 ms, middle 1.5 ms, top third 2 ms. │ #
+begin                                            │ empty
+  4 get_position                                 │ pos(ch 4)
+  dup 341 less_than                              │ pos(ch 4) · pos(ch 4) < 341
+  if                                             │ pos(ch 4)
+    4000                                         │ pos(ch 4) · 4000
+  else                                           │ pos(ch 4)
+    dup 682 less_than                            │ pos(ch 4) · pos(ch 4) < 682
+    if 6000 else 8000 endif                      │ pos(ch 4) · n1   (n1 is 6000 or 8000)
+                                                 ↳ n1 is 6000 or 8000
+  endif                                          │ pos(ch 4) · n2   (n2 is 4000 or n1)
+                                                 ↳ n2 is 4000 or n1
+  0 servo                                        │ servo(target n2, channel 0) → pos(ch 4)
+                                                 ↳ servo target n2, channel 0
+  drop          # the pot reading, still under the position │ empty
+repeat                                           │ ↻ same stack each pass
+                                                 │
+
+warnings: none

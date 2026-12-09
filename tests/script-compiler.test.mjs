@@ -139,16 +139,10 @@ test("subroutine table, source lines and listing", () => {
   assert.equal(lineAt(r, 0x20), null);
 });
 
-test("each model's script limits are the compiler's", async () => {
-  const { SCRIPT_LIMITS } = await import("../web/script-compiler.js");
+test("each model's script limits are the ones in Pololu's guide", async () => {
   const micro = (await import("../web/models/micro-maestro-6.js")).default;
   const { miniMaestro } = await import("../web/models/mini-maestro.js");
   const mini = miniMaestro({ productId: 0x8a, name: "Mini Maestro 12", channels: 12 });
-  for (const [model, limits] of [[micro, SCRIPT_LIMITS.micro], [mini, SCRIPT_LIMITS.mini]]) {
-    assert.equal(model.script.stack, limits.stack, model.name);
-    assert.equal(model.script.callStack, limits.callStack, model.name);
-    assert.equal(model.script.subroutines, limits.subroutines, model.name);
-  }
   assert.deepEqual([micro.script.stack, micro.script.callStack, micro.script.subroutines], [32, 10, 127]);
   assert.deepEqual([mini.script.stack, mini.script.callStack, mini.script.subroutines], [126, 126, Infinity]);
 });

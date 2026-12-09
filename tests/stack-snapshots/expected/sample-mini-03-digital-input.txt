@@ -1,0 +1,28 @@
+compiled for the Micro Maestro
+
+# Mini Maestro 18 and 24: channels 12 and up have digital-only inputs, which read 0 or │ #
+# 1023 and nothing between. Needs a wire from channel 14 (Output) to channel 15 (Input), │ #
+# and the LED on channel 12 (Output). Switches 14 every second and lights the LED on 12 │ #
+# whenever 15 reads high, so the LED blinks only if the wire works. │ #
+begin                                            │ empty
+  8000 14 servo  copy_input  1000 delay    # 14 high (6000 or more is high) │ servo(target 8000, channel 14), copy_input(), delay(ms 1000) → empty
+                                                 ↳ servo target 8000, channel 14
+                                                 ↳ copy_input: delay ms 50; servo target (pos(ch 15) > 512) × 8000, channel 12
+                                                 ↳ delay ms 1000
+  0 14 servo     copy_input  1000 delay    # 14 low │ servo(target 0, channel 14), copy_input(), delay(ms 1000) → empty
+                                                 ↳ servo target 0, channel 14
+                                                 ↳ copy_input: delay ms 50; servo target (pos(ch 15) > 512) × 8000, channel 12
+                                                 ↳ delay ms 1000
+repeat                                           │ ↻ same stack each pass
+                                                 │
+# Lights the LED on 12 if 15 reads high: target 8000 for high, 0 for low. │ #
+sub copy_input                                   │ takes nothing · gives nothing
+  50 delay                                 # let the output change first │ delay(ms 50) → empty
+                                                 ↳ delay ms 50
+  15 get_position 512 greater_than               │ pos(ch 15) > 512
+  8000 times 12 servo                            │ servo(target (pos(ch 15) > 512) × 8000, channel 12) → empty
+                                                 ↳ servo target (pos(ch 15) > 512) × 8000, channel 12
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none

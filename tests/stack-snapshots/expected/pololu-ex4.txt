@@ -1,0 +1,29 @@
+compiled for the Micro Maestro
+
+begin                                            │ empty
+  4000                                           │ 4000
+  frame                                          │ frame(4000) → empty
+                                                 ↳ frame 4000: servo target 4000, channel 0; delay ms 500
+  5000                                           │ 5000
+  frame                                          │ frame(5000) → empty
+                                                 ↳ frame 5000: servo target 5000, channel 0; delay ms 500
+  6000                                           │ 6000
+  frame                                          │ frame(6000) → empty
+                                                 ↳ frame 6000: servo target 6000, channel 0; delay ms 500
+  7000                                           │ 7000
+  frame                                          │ frame(7000) → empty
+                                                 ↳ frame 7000: servo target 7000, channel 0; delay ms 500
+  8000                                           │ 8000
+  frame                                          │ frame(8000) → empty
+                                                 ↳ frame 8000: servo target 8000, channel 0; delay ms 500
+repeat                                           │ ↻ same stack each pass
+                                                 │
+sub frame                                        │ takes x · gives nothing
+  0 servo                                        │ servo(target x, channel 0) → empty
+                                                 ↳ servo target x, channel 0
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none

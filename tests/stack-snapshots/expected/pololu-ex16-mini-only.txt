@@ -1,0 +1,21 @@
+compiled for the Mini Maestro
+
+100 delay # initial delay to make sure that the other maestro has time to initialize │ delay(ms 100) → empty
+                                                 ↳ delay ms 100
+                                                 │
+begin                                            │ empty
+  127 0 mini_ssc # set servo 0 to position 127, using the mini-SSC command │ mini_ssc(127, 0) → empty
+                                                 ↳ mini_ssc 127, 0: serial_send_byte byte 255; serial_send_byte byte 0; serial_send_byte byte 127
+  254 0 mini_ssc # set servo 0 to position 254   │ mini_ssc(254, 0) → empty
+                                                 ↳ mini_ssc 254, 0: serial_send_byte byte 255; serial_send_byte byte 0; serial_send_byte byte 254
+repeat                                           │ ↻ same stack each pass
+                                                 │
+sub mini_ssc                                     │ takes a b · gives nothing
+  0xFF serial_send_byte serial_send_byte serial_send_byte │ serial_send_byte(byte 255), serial_send_byte(byte b), serial_send_byte(byte a) → empty
+                                                 ↳ serial_send_byte byte 255
+                                                 ↳ serial_send_byte byte b
+                                                 ↳ serial_send_byte byte a
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none

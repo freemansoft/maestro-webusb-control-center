@@ -1,0 +1,28 @@
+compiled for the Micro Maestro
+
+# Servo sweep, version C: positions in 25 µs units. │ #
+# Numbers from 0 to 255 take one byte less than bigger ones, so each position │ #
+# is stored as position / 100 and the subroutine multiplies it back. │ #
+begin                                            │ empty
+  40 step                                        │ step(40) → empty
+                                                 ↳ step 40: servo target 4000, channel 0; delay ms 500
+  50 step                                        │ step(50) → empty
+                                                 ↳ step 50: servo target 5000, channel 0; delay ms 500
+  60 step                                        │ step(60) → empty
+                                                 ↳ step 60: servo target 6000, channel 0; delay ms 500
+  70 step                                        │ step(70) → empty
+                                                 ↳ step 70: servo target 7000, channel 0; delay ms 500
+  80 step                                        │ step(80) → empty
+                                                 ↳ step 80: servo target 8000, channel 0; delay ms 500
+repeat                                           │ ↻ same stack each pass
+                                                 │
+sub step                                         │ takes x · gives nothing
+  100 times                                      │ x × 100
+  0 servo                                        │ servo(target x × 100, channel 0) → empty
+                                                 ↳ servo target x × 100, channel 0
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none

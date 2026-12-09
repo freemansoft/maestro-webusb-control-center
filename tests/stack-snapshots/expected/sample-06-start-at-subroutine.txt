@@ -1,0 +1,54 @@
+compiled for the Micro Maestro
+
+# Subroutines meant to be started from the Script tab's │ #
+# Start (▶) with "Start from: <subroutine>" chosen (or over USB or serial), some │ #
+# with a number on the stack.                    │ #
+# The script itself does nothing: it quits straight away. │ #
+quit                                             │ stops
+                                                 │
+# 0: centre both servos.                         │ #
+sub center                                       │ takes nothing · doesn't return
+  6000 0 servo                                   │ servo(target 6000, channel 0) → empty
+                                                 ↳ servo target 6000, channel 0
+  6000 1 servo                                   │ servo(target 6000, channel 1) → empty
+                                                 ↳ servo target 6000, channel 1
+  quit                                           │ stops
+                                                 │
+# 1: wave servo 0 three times.                   │ #
+sub wave                                         │ takes nothing · doesn't return
+  3                                              │ 3
+  begin dup while                                │ n1   (n1 starts as 3, then n1 − 1 each pass)
+                                                 ↳ n1 starts as 3, then n1 − 1 each pass
+    4000 0 servo 300 delay                       │ servo(target 4000, channel 0), delay(ms 300) → n1
+                                                 ↳ servo target 4000, channel 0
+                                                 ↳ delay ms 300
+    8000 0 servo 300 delay                       │ servo(target 8000, channel 0), delay(ms 300) → n1
+                                                 ↳ servo target 8000, channel 0
+                                                 ↳ delay ms 300
+    1 minus                                      │ n1 − 1
+  repeat                                         │ ↻ same stack each pass
+  drop                                           │ empty
+  6000 0 servo                                   │ servo(target 6000, channel 0) → empty
+                                                 ↳ servo target 6000, channel 0
+  quit                                           │ stops
+                                                 │
+# 2: with a number: move servo 1 to that target (try 5000 or 7000). │ #
+sub goto_target                                  │ takes x · doesn't return
+  1 servo                                        │ servo(target x, channel 1) → empty
+                                                 ↳ servo target x, channel 1
+  quit                                           │ stops
+                                                 │
+# 3: with a number: blink the LED that many times. │ #
+sub blink                                        │ takes x · doesn't return
+  begin dup while                                │ n2   (n2 starts as x, then n2 − 1 each pass)
+                                                 ↳ n2 starts as x, then n2 − 1 each pass
+    led_on 200 delay led_off 200 delay           │ delay(ms 200), delay(ms 200) → n2
+                                                 ↳ delay ms 200
+                                                 ↳ delay ms 200
+    1 minus                                      │ n2 − 1
+  repeat                                         │ ↻ same stack each pass
+  drop                                           │ empty
+  quit                                           │ stops
+                                                 │
+
+warnings: none
