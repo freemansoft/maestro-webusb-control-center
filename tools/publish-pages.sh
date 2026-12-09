@@ -35,8 +35,9 @@ target="$pages/$folder"
 rm -rf "$target"
 mkdir -p "$target"
 cp -R web/. "$target/"
-mkdir -p "$target/samples"
+mkdir -p "$target/samples/mini"
 cp samples/*.txt samples/README.md "$target/samples/"
+cp samples/mini/*.txt samples/mini/README.md "$target/samples/mini/"
 printf 'maestro-webusb-control-center %s (%s), published %s\n' \
   "$commit" "$branch" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$target/version.txt"
 

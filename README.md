@@ -116,7 +116,8 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
 - `tools/maestro_usb.py` holds the constants and USB helpers both tools use.
 - `tools/bytecode-reference/`: runs Pololu's script compiler on test scripts;
   its output, `golden.json`, is what the app's compiler is tested against.
-- `samples/`: sample scripts for the Script tab, one plain-text file each.
+- `samples/`: sample scripts for the Script tab, one plain-text file each;
+  `samples/mini/` has the ones that need a Mini Maestro.
 - `tests/`: `node --test` from the repository root runs them: the compiler
   against Pololu's, the script upload against a fake Micro, the Mini Maestros'
   settings, status, PWM and Mini 24 pull-ups against a fake Mini (the fakes
@@ -159,8 +160,9 @@ What the app can't do, and why.
     it), uploads it, and starts it (from the beginning or a subroutine),
     stops, continues or steps it, showing the running line and the stack.
     [samples/](samples/README.md) has scripts for the Micro Maestro 6 test
-    board below (09 is for a Mini), including one program made smaller step
-    by step.
+    board below, including one program made smaller step by step, and
+    [samples/mini/](samples/mini/README.md) has scripts for the Mini Maestro
+    18 test board (PWM, PEEK and POKE, serial output, digital-only inputs).
   - On the Micro Maestro 6 test board, everything on the Script tab works:
     upload (the board confirmed each upload's SCRIPT_CRC), start, stop, step,
     continue, starting at a subroutine with a number on the stack, and run at
@@ -169,17 +171,21 @@ What the app can't do, and why.
     stand-in for WebUSB).
   - On the Mini Maestro 18 test board, scripts uploaded (8 KB memory, the
     subroutine table at block 512), started and ran: a loop blinking an LED
-    on channel 12, and the Mini-only `pwm` command dimming it. `peek`, `poke`
-    and `serial_send_byte` compile as Pololu's compiler does but haven't run
-    on a board. Stepping, subroutines and run at startup haven't been
-    tried on a Mini.
+    on channel 12, the Mini-only `pwm` command dimming it, and `peek` and
+    `poke` (`5 7 0 poke` leaves just 7: POKE puts nothing back on the stack,
+    although Pololu's table says −2, +1), and `serial_send_byte` (a script
+    sent set-target commands out of TX, wired back to RX, and the board
+    carried them out: `samples/mini/07-serial-loopback.txt`). Stepping,
+    subroutines and run at startup haven't been tried on a Mini.
   - Pololu's compiler (Bytecode.dll in the SDK) is closed source and the
     bytecode isn't published; running the DLL on test scripts mapped the
     encoding
     ([docs/maestro-script-bytecode.md](docs/maestro-script-bytecode.md)), and
     the app's compiler matches the DLL's output for every test script in
     [tools/bytecode-reference](tools/bytecode-reference/README.md), the
-    samples included (`node --test`).
+    Micro samples included (`node --test`). The Mini samples in
+    `samples/mini/`, except `05`, were written later and haven't been through
+    Pololu's compiler.
   - The Maestro stores only compiled bytecode and has no USB request to read
     it back, so the app can't show the script on the board. It compares the
     board's SCRIPT_CRC with the editor's script to say whether they match.

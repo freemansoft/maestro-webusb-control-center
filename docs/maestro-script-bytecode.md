@@ -17,8 +17,9 @@ The upload side comes from the SDK's `Usc.cs`, which has source. On the Micro Ma
 board, all of it works: upload (the board confirmed each upload's SCRIPT_CRC), start, stop,
 step, continue, starting at a subroutine with a number on the stack, and run at startup. On
 the Mini Maestro 18 test board, scripts uploaded (table at block 512), started and ran: a
-blinking LED, and `pwm` dimming an LED; stepping, subroutines and run at startup haven't
-been tried on a Mini, nor `peek`, `poke` or `serial_send_byte`.
+blinking LED, `pwm` dimming an LED, `peek` and `poke` (results in the command reference),
+and `serial_send_byte` (set-target commands sent out of TX and wired back to RX were
+carried out). Stepping, subroutines and run at startup haven't been tried on a Mini.
 
 Language reference: [6 The Maestro Scripting Language](https://www.pololu.com/docs/0J40/6),
 in particular [6.b Command Reference](https://www.pololu.com/docs/0J40/6.b),
@@ -52,6 +53,25 @@ arguments in the bytecode: arguments come from the stack. Opcodes 0x00–0x36 ar
 | 0x10 | ROT | 0x23 | NONZERO | 0x36 | *CALL* (+2 bytes, Mini only) |
 | 0x11 | ROLL | 0x24 | EQUALS | 0x80+n | call subroutine n (n < 128) |
 | 0x12 | BITWISE_NOT | 0x25 | NOT_EQUALS | | |
+
+These numbers were checked against Pololu's `Opcode.cs`, the source of that enum: the
+same 55 names in the same order, numbered from 0. Its comments describe the opcodes that
+aren't commands:
+
+- LITERAL and LITERAL8 push the next 2 or 1 bytes of bytecode onto the stack.
+- LITERAL_N and LITERAL8_N, for long lists of numbers, take a byte giving how many bytes
+  follow, then push those bytes as 16-bit or 8-bit values. LITERAL_N's count is therefore
+  even.
+- JUMP takes a 2-byte address from the bytecode. JUMP_Z pops a value and jumps only if
+  it is 0.
+- CALL is JUMP that first pushes the program counter onto the call stack. It isn't
+  available on the Micro Maestro.
+- 0x80–0xFF call the first 128 subroutines with one byte. Their addresses are kept apart
+  from the bytecode, in the subroutine table (the SDK's `writeScript` and `setSubroutines`
+  in `Usc.cs` load both).
+
+`Opcode.cs` marks PWM, PEEK, POKE, SERIAL_SEND_BYTE and CALL as not available on the
+Micro Maestro: the same five the compiler refuses there.
 
 The italic ones are produced by the compiler and can't be written in a script: writing
 `LITERAL…`, `JUMP` or `JUMP_Z` is an error, and so is `CALL` (on the Micro it says
@@ -89,8 +109,8 @@ The same data as [web/script-commands.js](../web/script-commands.js), which the 
 | SWAP | 0x0F | `a b → b a` | Swaps the top two numbers. |
 | ROT | 0x10 | `a b c → b c a` | Moves the third number to the top. |
 | ROLL | 0x11 | `… n → …` | Moves the number n places below the top (after n is taken) to the top, shifting the ones above it down. 2 ROLL is ROT. |
-| PEEK (Mini only) | 0x33 | `n → copy` | Copies the nth number counted from the bottom of the stack. |
-| POKE (Mini only) | 0x34 | `value n → …` | Stores value at the nth place counted from the bottom of the stack. Pololu's table gives its stack effect as −2, +1. |
+| PEEK (Mini only) | 0x33 | `n → copy` | Copies the nth number counted from the bottom of the stack (0 is the bottom) to the top. |
+| POKE (Mini only) | 0x34 | `value n → –` | Takes n, then value, and puts value at the nth place counted from the bottom of the stack (0 is the bottom), replacing what was there. Pololu's table gives −2, +1, but nothing goes back on top: on the Mini 18, `5 7 0 poke` leaves just 7. |
 | BITWISE_NOT | 0x12 | `x → result` | Inverts every bit. |
 | LOGICAL_NOT | 0x18 | `x → result` | 1 if x is 0, otherwise 0. |
 | NEGATE | 0x1B | `x → result` | −x. |

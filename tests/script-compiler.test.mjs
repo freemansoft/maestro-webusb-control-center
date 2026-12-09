@@ -96,6 +96,15 @@ test("call depth: cycles", () => {
   assert.deepEqual(messages("begin a repeat sub a begin 1 if return endif repeat"), []);
 });
 
+test("opcodes are numbered in the order of Pololu's Opcode enum, from 0, with no gaps", () => {
+  // Checked against Pololu's Opcode.cs: 55 entries, QUIT first and CALL last. The Mini-only
+  // ones are its last five, PWM to CALL.
+  const values = Object.values(OPCODES);
+  assert.deepEqual(values, values.map((_, i) => i));
+  assert.equal(values.length, 55);
+  assert.deepEqual(Object.keys(OPCODES).slice(-5), ["PWM", "PEEK", "POKE", "SERIAL_SEND_BYTE", "CALL"]);
+});
+
 test("the command reference covers every command a script can use", () => {
   assert.deepEqual(COMMANDS.map((c) => c.name).sort(), Object.keys(OPCODES).filter((n) => !COMPILER_ONLY.has(n)).sort());
   for (const c of COMMANDS) assert.equal(c.opcode, OPCODES[c.name], c.name);
