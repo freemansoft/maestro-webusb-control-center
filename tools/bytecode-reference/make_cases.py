@@ -123,9 +123,10 @@ def cases():
         name, _, source = part.partition("\n")
         add(f"pololu {name.strip()}", source)
 
-    # The sample scripts in samples/.
-    for path in sorted((HERE.parent.parent / "samples").glob("*.txt")):
-        add(f"sample {path.name}", path.read_text(encoding="utf-8").replace("\r\n", "\n"))
+    # The sample scripts in samples/ and samples/mini/, named by their path in samples/.
+    samples = HERE.parent.parent / "samples"
+    for path in sorted(samples.glob("*.txt")) + sorted(samples.glob("mini/*.txt")):
+        add(f"sample {path.relative_to(samples).as_posix()}", path.read_text(encoding="utf-8").replace("\r\n", "\n"))
     return c
 
 
