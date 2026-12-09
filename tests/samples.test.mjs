@@ -25,13 +25,11 @@ for (const [folder, mini] of [["", false], ["mini/", true]]) {
     test(`sample ${folder}${file}`, () => {
       const source = readFileSync(new URL(file, dir), "utf8");
       const size = listed.get(file);
-      // A sample in golden.json must still be the exact source Pololu's compiler was run on:
-      // after editing one, regenerate golden.json (tools/bytecode-reference/README.md). Every
-      // Micro sample is there; of the Mini samples, only 05 is (it was a Micro-folder sample
-      // when golden.json was made), so the others are checked by this compiler alone.
+      // golden.json must hold this exact source, or Pololu's compiler hasn't checked it: after
+      // adding or editing a sample, regenerate golden.json (tools/bytecode-reference/README.md).
       const reference = golden.find((g) => g.name === `sample ${folder}${file}`);
-      if (!mini) assert.ok(reference, "not in golden.json: regenerate it");
-      if (reference) assert.equal(reference.source, source.replace(/\r\n/g, "\n"), "changed since golden.json was made: regenerate it");
+      assert.ok(reference, "not in golden.json: regenerate it");
+      assert.equal(reference.source, source.replace(/\r\n/g, "\n"), "changed since golden.json was made: regenerate it");
       if (size === "error") {
         assert.throws(() => compileScript(source, { mini: false }));
         assert.throws(() => compileScript(source, { mini: true }));

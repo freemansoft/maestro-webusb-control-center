@@ -12299,6 +12299,121 @@
     }
   },
   {
+    "name": "sample 09-red-led-from-usb.txt",
+    "source": "# The red LED, switched from the computer: Pololu\u0027s protocol has no USB command for the\n# LEDs, but a script can switch the red one, and the computer can start a script\u0027s\n# subroutine. Upload this, then on the Script tab choose \u0022Start from: red_on\u0022 (or red_off,\n# or blink) and press Start. Each one sets the LED and stops; the LED stays as it was set.\n# Runs on any Maestro, Micro or Mini, with nothing wired. The red LED is also the error\n# light: while an error bit is set, red_off can\u0027t turn it off.\n# The script itself does nothing: it quits straight away.\nquit\n\n# 0: the red LED on.\nsub red_on\n  led_on\n  quit\n\n# 1: the red LED off.\nsub red_off\n  led_off\n  quit\n\n# 2: blink it the number of times on the stack (\u0022with 3 on the stack\u0022), then leave it off.\nsub blink\n  begin dup while\n    led_on 200 delay led_off 200 delay\n    1 minus\n  repeat\n  drop\n  quit\n",
+    "micro": {
+      "bytes": "00 30 00 31 00 0C 07 17 00 30 02 C8 08 31 02 C8 08 02 01 1D 06 05 00 0B 00",
+      "length": 25,
+      "crc": 55783,
+      "subroutines": [
+        {
+          "name": "RED_ON",
+          "address": 1,
+          "opcode": 128
+        },
+        {
+          "name": "RED_OFF",
+          "address": 3,
+          "opcode": 129
+        },
+        {
+          "name": "BLINK",
+          "address": 5,
+          "opcode": 130
+        }
+      ]
+    },
+    "mini": {
+      "bytes": "00 30 00 31 00 0C 07 17 00 30 02 C8 08 31 02 C8 08 02 01 1D 06 05 00 0B 00",
+      "length": 25,
+      "crc": 55783,
+      "subroutines": [
+        {
+          "name": "RED_ON",
+          "address": 1,
+          "opcode": 128
+        },
+        {
+          "name": "RED_OFF",
+          "address": 3,
+          "opcode": 129
+        },
+        {
+          "name": "BLINK",
+          "address": 5,
+          "opcode": 130
+        }
+      ]
+    }
+  },
+  {
+    "name": "sample mini/01-pwm-fade.txt",
+    "source": "# Mini Maestro 18 and 24: fades the LED on channel 12 up and down with the PWM output.\n# Channel 12 must be an Output (Settings tab). On a Mini 12 the PWM output is channel 8:\n# put the LED there and make 8 an Output; the script is the same, since PWM has no channel.\n# PWM takes the on time, then the period, both in 1/48 us. A period of 4080 is 85 us\n# (11.8 kHz); the on time goes from 0 (off) to 4080 (fully on) in steps of 80.\nbegin\n  0                                  # on time\n  begin dup 4080 less_than while     # up\n    dup 4080 pwm  20 delay\n    80 plus\n  repeat\n  begin dup 0 greater_than while     # and down\n    80 minus\n    dup 4080 pwm  20 delay\n  repeat\n  drop\nrepeat\n",
+    "micro": {
+      "error": "script:9:14: PWM is only available on the Mini Maestro 12, 18, and 24."
+    },
+    "mini": {
+      "bytes": "02 00 0C 01 F0 0F 28 07 18 00 0C 01 F0 0F 32 02 14 08 02 50 1C 06 02 00 0C 02 00 29 07 2D 00 02 50 1D 0C 01 F0 0F 32 02 14 08 06 18 00 0B 06 00 00",
+      "length": 49,
+      "crc": 28010,
+      "subroutines": []
+    }
+  },
+  {
+    "name": "sample mini/02-pot-dims-led.txt",
+    "source": "# Mini Maestro 18 and 24: the pot on channel 0 (Input) sets the brightness of the LED on\n# channel 12 (Output) through the PWM output. On a Mini 12 the PWM output is channel 8.\n# The pot reads 0-1023; times 4 is an on time of 0-4092, held to the period, 4080.\nbegin\n  0 get_position 4 times 4080 min\n  4080 pwm\n  20 delay\nrepeat\n",
+    "micro": {
+      "error": "script:6:8: PWM is only available on the Mini Maestro 12, 18, and 24."
+    },
+    "mini": {
+      "bytes": "02 00 2E 02 04 1E 01 F0 0F 26 01 F0 0F 32 02 14 08 06 00 00",
+      "length": 20,
+      "crc": 50713,
+      "subroutines": []
+    }
+  },
+  {
+    "name": "sample mini/03-digital-input.txt",
+    "source": "# Mini Maestro 18 and 24: channels 12 and up have digital-only inputs, which read 0 or\n# 1023 and nothing between. Needs a wire from channel 14 (Output) to channel 15 (Input),\n# and the LED on channel 12 (Output). Switches 14 every second and lights the LED on 12\n# whenever 15 reads high, so the LED blinks only if the wire works.\nbegin\n  8000 14 servo  copy_input  1000 delay    # 14 high (6000 or more is high)\n  0 14 servo     copy_input  1000 delay    # 14 low\nrepeat\n\n# Lights the LED on 12 if 15 reads high: target 8000 for high, 0 for low.\nsub copy_input\n  50 delay                                 # let the output change first\n  15 get_position 512 greater_than\n  8000 times 12 servo\n  return\n",
+    "micro": {
+      "bytes": "03 04 40 1F 0E 00 2A 80 01 E8 03 08 04 02 00 0E 2A 80 01 E8 03 08 06 00 00 02 32 08 02 0F 2E 01 00 02 29 01 40 1F 1E 02 0C 2A 05",
+      "length": 43,
+      "crc": 19700,
+      "subroutines": [
+        {
+          "name": "COPY_INPUT",
+          "address": 25,
+          "opcode": 128
+        }
+      ]
+    },
+    "mini": {
+      "bytes": "03 04 40 1F 0E 00 2A 80 01 E8 03 08 04 02 00 0E 2A 80 01 E8 03 08 06 00 00 02 32 08 02 0F 2E 01 00 02 29 01 40 1F 1E 02 0C 2A 05",
+      "length": 43,
+      "crc": 19700,
+      "subroutines": [
+        {
+          "name": "COPY_INPUT",
+          "address": 25,
+          "opcode": 128
+        }
+      ]
+    }
+  },
+  {
+    "name": "sample mini/04-peek-poke.txt",
+    "source": "# Mini Maestro 12, 18 and 24: PEEK and POKE treat places at the bottom of the stack as\n# variables. Place 0 counts the loops; the red LED is on for every fourth one.\n# Watch the stack on the Script tab: between loops it holds only the counter. POKE takes\n# the value, then the place on top, and puts nothing back (Pololu\u0027s table says -2, \u002B1, but\n# on the Mini 18 the stack stays at one number).\n0                              # place 0: the counter\nbegin\n  0 peek 1 plus 0 poke         # counter = counter \u002B 1\n  0 peek 3 bitwise_and 0 equals\n  if led_on else led_off endif\n  250 delay\nrepeat\n",
+    "micro": {
+      "error": "script:8:5: PEEK is only available on the Mini Maestro 12, 18, and 24."
+    },
+    "mini": {
+      "bytes": "02 00 02 00 33 02 01 1C 02 00 34 02 00 33 02 03 13 02 00 24 07 1B 00 30 06 1C 00 31 02 FA 08 06 02 00",
+      "length": 34,
+      "crc": 50402,
+      "subroutines": []
+    }
+  },
+  {
     "name": "sample mini/05-serial-output.txt",
     "source": "# Mini Maestro 12, 18 and 24 only: sends Mini SSC commands out of TX.\n# On a Micro Maestro this doesn\u0027t compile: SERIAL_SEND_BYTE is Mini-only.\n# Each command is 0xFF, the servo number, then the position (0-254).\nbegin\n  0 127 mini_ssc 1000 delay\n  0 254 mini_ssc 1000 delay\nrepeat\n\n# Takes servo, position.\nsub mini_ssc\n  swap\n  0xFF serial_send_byte\n  serial_send_byte\n  serial_send_byte\n  return\n",
     "micro": {
@@ -12313,6 +12428,43 @@
           "name": "MINI_SSC",
           "address": 21,
           "opcode": 128
+        }
+      ]
+    }
+  },
+  {
+    "name": "sample mini/06-mailbox.txt",
+    "source": "# Mini Maestro 18 and 24: a mailbox. Channel 2 has nothing plugged into it; it only holds a\n# number, its target. Whatever sets that target (you, with channel 2\u0027s slider on the Status\n# tab, or a PC or another Maestro over USB or serial) leaves a number in the mailbox, and\n# this script reads it with GET_POSITION and makes it the brightness of the LED on 12.\n# Slide channel 2 left and the LED dims; slide it right and it brightens.\n# Needs: channel 2 Servo, speed and acceleration 0 (the factory settings), nothing plugged\n# in; the LED on channel 12 (Output).\n#\n# How the LED on channel 12 is reached: nothing below says 12. PWM has no channel argument:\n# the Mini has one PWM output, on a fixed pin, channel 12 on the Mini 18 and 24 (channel 8\n# on a Mini 12; move the LED there, and the script is the same). Channel 12 must be an\n# Output for that pin to carry it. PWM takes two numbers from the stack: first the on time,\n# then the period, both in 1/48 us. Here the on time is whatever the lines before it left\n# on the stack (the mailbox\u0027s number, made into 0-4032), and the period is the 4080 pushed\n# just before PWM.\nbegin\n  2 get_position       # stack: the mailbox\u0027s number, 3968-8000 across the slider (0 if off)\n  3968 minus 0 max     # stack: 0 at the slider\u0027s left end, 4032 at its right\n  4080 min             # stack: the on time, never more than the period\n  4080 pwm             # stack: on time, 4080 -\u003E PWM takes both: the LED on 12 is on for\n                       # on time / 4080 of each 85 us period\n  20 delay             # look in the mailbox again 50 times a second\nrepeat\n",
+    "micro": {
+      "error": "script:20:8: PWM is only available on the Mini Maestro 12, 18, and 24."
+    },
+    "mini": {
+      "bytes": "02 02 2E 01 80 0F 1D 02 00 27 01 F0 0F 26 01 F0 0F 32 02 14 08 06 00 00",
+      "length": 24,
+      "crc": 8529,
+      "subroutines": []
+    }
+  },
+  {
+    "name": "sample mini/07-serial-loopback.txt",
+    "source": "# Mini Maestro 12, 18 and 24: the Maestro talks to itself over serial. The script sends\n# \u0022set channel 2\u0027s target\u0022 out of TX with SERIAL_SEND_BYTE; a wire takes it back into RX,\n# where the Maestro\u0027s command handler sets channel 2\u0027s target (06\u0027s mailbox). The script\n# then reads channel 2 and makes it the LED\u0027s brightness, so the LED fades up and down\n# only if the bytes made the round trip. The script never sets channel 2 itself.\n# The red LED lights whenever what came back isn\u0027t what was sent.\n# Needs: a wire from TX to RX; serial mode \u0022UART, fixed baud rate\u0022 (Settings tab; any baud,\n# since the board talks to itself); channel 2 Servo, speed and acceleration 0, nothing\n# plugged in; the LED on channel 12 (Output). On a Mini 12 the PWM output is channel 8.\nbegin\n  3968                                   # the number to send: 3968-8000, channel 2\u0027s range\n  begin dup 8000 less_than while         # up\n    dup 2 send_target  20 delay  show\n    64 plus\n  repeat\n  begin dup 3968 greater_than while      # and down\n    64 minus\n    dup 2 send_target  20 delay  show\n  repeat\n  drop\nrepeat\n\n# Takes value, channel. Sends Pololu\u0027s compact \u0022set target\u0022 command: 0x84, the channel,\n# then the value\u0027s low 7 bits and its high 7 bits.\nsub send_target\n  0x84 serial_send_byte\n  serial_send_byte                       # the channel\n  dup 127 bitwise_and serial_send_byte   # low 7 bits\n  7 shift_right serial_send_byte         # high 7 bits\n  return\n\n# Takes the number sent and keeps it. Reads channel 2: what came back over RX.\nsub show\n  2 get_position\n  dup 3968 minus 0 max 4080 min 4080 pwm # the LED\u0027s brightness, as in 06\n  over not_equals if led_on else led_off endif\n  return\n",
+    "micro": {
+      "error": "script:26:8: SERIAL_SEND_BYTE is only available on the Mini Maestro 12, 18, and 24."
+    },
+    "mini": {
+      "bytes": "01 80 0F 0C 01 40 1F 28 07 19 00 0C 02 02 80 02 14 08 81 02 40 1C 06 03 00 0C 01 80 0F 29 07 2F 00 02 40 1D 0C 02 02 80 02 14 08 81 06 19 00 0B 06 00 00 02 84 35 35 0C 02 7F 13 35 02 07 16 35 05 02 02 2E 0C 01 80 0F 1D 02 00 27 01 F0 0F 26 01 F0 0F 32 0D 25 07 5D 00 30 06 5E 00 31 05",
+      "length": 95,
+      "crc": 58542,
+      "subroutines": [
+        {
+          "name": "SEND_TARGET",
+          "address": 51,
+          "opcode": 128
+        },
+        {
+          "name": "SHOW",
+          "address": 65,
+          "opcode": 129
         }
       ]
     }
