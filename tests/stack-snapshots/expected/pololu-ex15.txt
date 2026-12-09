@@ -1,0 +1,56 @@
+compiled for the Micro Maestro
+
+begin                                            │ empty
+  1023    0    0 rgb  500 delay  # red           │ rgb(1023, 0, 0), delay(ms 500) → empty
+                                                 ↳ rgb 1023, 0, 0: servo target 8000, channel 1; servo target 0, channel 1
+                                                 ↳ delay ms 500
+     0 1023    0 rgb  500 delay  # green         │ rgb(0, 1023, 0), delay(ms 500) → empty
+                                                 ↳ rgb 0, 1023, 0: servo target 8000, channel 1; servo target 0, channel 1
+                                                 ↳ delay ms 500
+     0    0 1023 rgb  500 delay  # blue          │ rgb(0, 0, 1023), delay(ms 500) → empty
+                                                 ↳ rgb 0, 0, 1023: servo target 8000, channel 1; servo target 0, channel 1
+                                                 ↳ delay ms 500
+repeat                                           │ ↻ same stack each pass
+                                                 │
+sub rgb                                          │ takes a b c · gives nothing
+  0 send_bit # this bit does not matter          │ send_bit(0) → a · b · c
+                                                 ↳ send_bit 0: servo target n2, channel 2; servo target 8000, channel 0; servo target 0, channel 0
+  0 send_bit # the "address" bit - 0 means a color command │ send_bit(0) → a · b · c
+                                                 ↳ send_bit 0: servo target n2, channel 2; servo target 8000, channel 0; servo target 0, channel 0
+  swap rot rot                                   │ b · a · c
+  send_10_bit_value                              │ send_10_bit_value(c) → b · a
+                                                 ↳ send_10_bit_value c
+  send_10_bit_value                              │ send_10_bit_value(a) → b
+                                                 ↳ send_10_bit_value a
+  send_10_bit_value                              │ send_10_bit_value(b) → empty
+                                                 ↳ send_10_bit_value b
+  0 1 8000 1 servo servo # toggle the latch pin  │ servo(target 8000, channel 1), servo(target 0, channel 1) → empty
+                                                 ↳ servo target 8000, channel 1
+                                                 ↳ servo target 0, channel 1
+  return                                         │ returns · leaves nothing
+                                                 │
+sub send_10_bit_value                            │ takes x · gives nothing
+  512                                            │ x · 512
+  begin                                          │ x · n1   (n1 starts as 512, then n1 >> 1 each pass)
+                                                 ↳ n1 starts as 512, then n1 >> 1 each pass
+    dup                                          │ x · n1 · n1
+  while                                          │ x · n1
+    over over bitwise_and send_bit               │ send_bit(x & n1) → x · n1
+                                                 ↳ send_bit x & n1: servo target n2, channel 2; servo target 8000, channel 0; servo target 0, channel 0
+    1 shift_right                                │ x · n1 >> 1
+  repeat                                         │ ↻ same stack each pass
+  drop drop                                      │ empty
+  return                                         │ returns · leaves nothing
+                                                 │
+sub send_bit                                     │ takes x · gives nothing
+  if 8000 else 0 endif                           │ n2   (n2 is 8000 or 0)
+                                                 ↳ n2 is 8000 or 0
+  2 servo                # set DATA to 0 or 1    │ servo(target n2, channel 2) → empty
+                                                 ↳ servo target n2, channel 2
+  0 0 8000 0 servo servo # toggle CLOCK          │ servo(target 8000, channel 0), servo(target 0, channel 0) → empty
+                                                 ↳ servo target 8000, channel 0
+                                                 ↳ servo target 0, channel 0
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none

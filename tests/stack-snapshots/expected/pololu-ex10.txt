@@ -1,0 +1,24 @@
+compiled for the Micro Maestro
+
+begin                                            │ empty
+  1 get_position    # get the value of the pot, 0-1023 │ pos(ch 1)
+  dup 300 less_than                              │ pos(ch 1) · pos(ch 1) < 300
+  if                                             │ pos(ch 1)
+    4000   # go to 4000 for values 0-299         │ pos(ch 1) · 4000
+  else                                           │ pos(ch 1)
+    dup 600 less_than                            │ pos(ch 1) · pos(ch 1) < 600
+    if                                           │ pos(ch 1)
+      6000 # go to 6000 for values 300-599       │ pos(ch 1) · 6000
+    else                                         │ pos(ch 1)
+      8000 # go to 8000 for values 600-1023      │ pos(ch 1) · 8000
+    endif                                        │ pos(ch 1) · n1   (n1 is 6000 or 8000)
+                                                 ↳ n1 is 6000 or 8000
+  endif                                          │ pos(ch 1) · n2   (n2 is 4000 or n1)
+                                                 ↳ n2 is 4000 or n1
+  0 servo                                        │ servo(target n2, channel 0) → pos(ch 1)
+                                                 ↳ servo target n2, channel 0
+  drop     # remove the original copy of the pot value │ empty
+repeat                                           │ ↻ same stack each pass
+                                                 │
+
+warnings: none

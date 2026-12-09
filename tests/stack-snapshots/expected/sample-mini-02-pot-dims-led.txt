@@ -1,0 +1,15 @@
+compiled for the Mini Maestro
+
+# Mini Maestro 18 and 24: the pot on channel 0 (Input) sets the brightness of the LED on │ #
+# channel 12 (Output) through the PWM output. On a Mini 12 the PWM output is channel 8. │ #
+# The pot reads 0-1023; times 4 is an on time of 0-4092, held to the period, 4080. │ #
+begin                                            │ empty
+  0 get_position 4 times 4080 min                │ min(pos(ch 0) × 4, 4080)
+  4080 pwm                                       │ pwm(on time min(pos(ch 0) × 4, 4080), period 4080) → empty
+                                                 ↳ pwm on time min(pos(ch 0) × 4, 4080), period 4080
+  20 delay                                       │ delay(ms 20) → empty
+                                                 ↳ delay ms 20
+repeat                                           │ ↻ same stack each pass
+                                                 │
+
+warnings: none

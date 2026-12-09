@@ -1,0 +1,12 @@
+compiled for the Micro Maestro
+
+begin                                            │ empty
+  900 100                                        │ 900 · 100
+  led_on delay                                   │ delay(ms 100) → 900
+                                                 ↳ delay ms 100
+  led_off delay                                  │ delay(ms 900) → empty
+                                                 ↳ delay ms 900
+repeat                                           │ ↻ same stack each pass
+                                                 │
+
+warnings: none

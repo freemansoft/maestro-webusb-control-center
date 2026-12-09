@@ -31,7 +31,7 @@ function differences(a, b, model) {
     ["Serial timeout (10 ms)", (s) => s.serialTimeout], ["Serial CRC", (s) => s.enableCrc],
     ["Never sleep", (s) => s.neverSuspend], ["Serial device number", (s) => s.serialDeviceNumber],
     ["Mini SSC offset", (s) => s.miniSscOffset],
-    ...(pullups ? [["Enable pull-ups", (s) => !!s.enablePullups]] : []),
+    ...(pullups ? [["Enable pull-ups on channels 18-20", (s) => !!s.enablePullups]] : []),
     ...Object.keys({ ...a.timing, ...b.timing }).map(k => [k, (s) => s.timing[k]]),
   ];
   for (const [label, get] of device) if (get(a) !== get(b)) rows.push([label, get(a), get(b)]);

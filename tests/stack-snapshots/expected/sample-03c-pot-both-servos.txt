@@ -1,0 +1,22 @@
+compiled for the Micro Maestro
+
+# The potentiometer on channel 4 moves both servos, in opposite directions. │ #
+# A subroutine computes each target; the main loop stays short. │ #
+begin                                            │ empty
+  4 get_position     # 0-1023                    │ pos(ch 4)
+  dup scale 0 servo                              │ scale(pos(ch 4)), servo(target (pos(ch 4) × 4) + 4000, channel 0) → pos(ch 4)
+                                                 ↳ scale pos(ch 4)
+                                                 ↳ servo target (pos(ch 4) × 4) + 4000, channel 0
+  1023 swap minus     # 1023 - reading           │ 1023 − pos(ch 4)
+  scale 1 servo                                  │ scale(1023 − pos(ch 4)), servo(target (… × 4) + 4000, channel 1) → empty
+                                                 ↳ scale 1023 − pos(ch 4)
+                                                 ↳ servo target (… × 4) + 4000, channel 1
+repeat                                           │ ↻ same stack each pass
+                                                 │
+# 0-1023 -> 4000-8092                            │ #
+sub scale                                        │ takes x · gives (x × 4) + 4000
+  4 times 4000 plus                              │ (x × 4) + 4000
+  return                                         │ returns · leaves (x × 4) + 4000
+                                                 │
+
+warnings: none

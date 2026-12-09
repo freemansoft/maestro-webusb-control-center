@@ -80,7 +80,7 @@ Sizes are not reported by the device; the caller must know them.
 | 11 | SERIAL_BAUD_DETECT_TYPE | 1 | 0 = `0xAA`, 1 = `0xFF` (SDK) |
 | 16, 17 | IO_MASK_C, OUTPUT_MASK_C | 1 each | Micro channel modes, below. Both 0 (measured). On the Mini, 12–17 are CHANNEL_MODES instead (SDK; measured on the Mini 18) |
 | 18, 19 | MINI_MAESTRO_SERVO_PERIOD | 1 + 2 | Mini; 24-bit, quarter-µs. 80000 (20 ms) at factory settings (SDK; measured on the Mini 18) |
-| 21 | ENABLE_PULLUPS | 1 | Mini 24 only (SDK) |
+| 21 | ENABLE_PULLUPS | 1 | Mini 24 only (SDK): pull-ups on channels 18–20 ([4.b](https://www.pololu.com/docs/0J40/4.b)) |
 | 22 | SCRIPT_CRC | 2 | `0xDEDC` on the Micro test board (measured) |
 | 24 | SCRIPT_DONE | 1 | whether the script runs at startup: 0 runs it, 1 doesn't (SDK: copied to the live scriptDone on startup); 1 on the Micro and Mini 18 test boards (measured) |
 | 25 | SERIAL_MINI_SSC_OFFSET | 1 | 0–254 (SDK) |

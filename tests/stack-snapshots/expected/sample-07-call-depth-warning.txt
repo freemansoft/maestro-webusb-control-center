@@ -1,0 +1,23 @@
+compiled for the Micro Maestro
+
+# A countdown written with recursion: count calls itself until it reaches 0. │ #
+# It works for small counts, but each call stays open until the count runs │ #
+# out, and the Micro Maestro holds only 10 calls. The compiler can't know │ #
+# the count, so it warns that count can call itself. │ #
+5 count                                          │ count(5) → …
+                                                 ↳ count 5: delay ms 100; delay ms 100
+quit                                             │ stops
+                                                 │
+sub count                                        │ takes x · gives ?
+  dup if                                         │ x
+    led_on 100 delay led_off 100 delay           │ delay(ms 100), delay(ms 100) → x
+                                                 ↳ delay ms 100
+                                                 ↳ delay ms 100
+    1 minus count                                │ …
+  else                                           │ x
+    drop                                         │ empty
+  endif                                          │ …
+  return                                         │ returns · leaves …
+                                                 │
+
+warnings: none

@@ -275,6 +275,37 @@ button.small { padding: .15rem .5rem; font-size: .9em; }
   tab-size: 2;
 }
 #script-source:focus { outline: 2px solid var(--blue-500); outline-offset: 1px; }
+#script-source { white-space: pre; overflow-x: auto; }
+/* The top of the Script tab in two columns, the editor's and the stack column's: About scripts
+   and About Stack Trace; the file buttons and "Show static stack analysis"; the editor and the
+   stack column. With the analysis off, only its checkbox stays. On a narrow screen it's one
+   column, without the stack column or its checkbox. */
+.script-editor { display: grid; grid-template-columns: minmax(0, 44rem) minmax(12rem, 26rem); column-gap: .35rem; align-items: start; }
+.script-editor > .script-about { grid-column: 1; grid-row: 1; }
+.script-editor > .stack-about { grid-column: 2; grid-row: 1; }
+.script-editor > .script-files { grid-column: 1; grid-row: 2; }
+.script-editor > .stack-toggle { grid-column: 2; grid-row: 2; align-self: center; margin: .5rem 0; }
+.script-editor > #script-source { grid-column: 1; grid-row: 3; }
+.script-editor > .stack-column { grid-column: 2; grid-row: 3; align-self: stretch; }
+.script-editor:not(.with-stack) > .stack-about, .script-editor:not(.with-stack) > .stack-column { display: none; }
+.stack-about ul { margin: .25rem 0; padding-left: 1.1rem; }
+.stack-about li { margin: .2rem 0; }
+@media (max-width: 52rem) {
+  .script-editor { display: block; }
+  .script-editor > .stack-about, .script-editor > .stack-column, .script-editor > .stack-toggle { display: none; }
+}
+/* The stack column: beside the editor, line for line, in gray on gray so it plainly isn't part of
+   the script. It has the editor's line height and top padding, and scrolls with it. */
+/* The column's lines sit in a box pinned to the grid cell, so they never make the row (and so
+   the editor) taller: the editor sets the height, and both scroll together. */
+.stack-column { position: relative; background: #f3f5f8;
+  border: 1px dashed #c9d1dc; border-radius: var(--radius);
+  color: #7d8896; font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; cursor: default; }
+#script-stack { position: absolute; inset: 0; overflow: hidden; padding: .6rem .6rem 0; }
+#script-stack-lines { padding-bottom: 4rem; }     /* room to scroll as far as the editor does */
+.stack-line { height: calc(13px * 1.45); line-height: calc(13px * 1.45); white-space: pre;
+  overflow: hidden; text-overflow: ellipsis; }
+.stack-line.warn { color: #9a6200; }
 /* Compile result, then board status, under the editor: quiet unless something is wrong. */
 .script-result { margin: .25rem 0; }
 #script-compile { margin-top: .5rem; }

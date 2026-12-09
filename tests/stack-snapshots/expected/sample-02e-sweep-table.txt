@@ -1,0 +1,25 @@
+compiled for the Micro Maestro
+
+# Servo sweep, version E: a table of positions played by a loop. │ #
+# The loop runs while there's anything on the stack (DEPTH), so adding a │ #
+# position costs one byte. This one goes there and back, smoothly. │ #
+begin                                            │ empty
+  60 55 50 45 40 45 50 55 60 65 70 75 80 75 70 65 │ 10 more · 70 · 75 · 80 · 75 · 70 · 65
+  play_all                                       │ play_all(the whole stack) → empty
+                                                 ↳ play_all: uses up the stack
+repeat                                           │ ↻ same stack each pass
+                                                 │
+sub play_all                                     │ uses up the stack · gives nothing
+  begin                                          │ …
+    depth                                        │ … · depth
+  while                                          │ …
+    100 times                                    │ … · ? × 100
+    0 servo                                      │ servo(target ? × 100, channel 0) → …
+                                                 ↳ servo target ? × 100, channel 0
+    100 delay                                    │ delay(ms 100) → …
+                                                 ↳ delay ms 100
+  repeat                                         │ ↻
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none

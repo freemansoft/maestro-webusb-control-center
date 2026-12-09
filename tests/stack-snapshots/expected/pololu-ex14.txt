@@ -1,0 +1,31 @@
+compiled for the Micro Maestro
+
+begin                                            │ empty
+  4000 0 servo                                   │ servo(target 4000, channel 0) → empty
+                                                 ↳ servo target 4000, channel 0
+  10 delay_minutes                               │ delay_minutes(10) → empty
+                                                 ↳ delay_minutes 10
+  8000 0 servo                                   │ servo(target 8000, channel 0) → empty
+                                                 ↳ servo target 8000, channel 0
+  10 delay_minutes                               │ delay_minutes(10) → empty
+                                                 ↳ delay_minutes 10
+repeat                                           │ ↻ same stack each pass
+                                                 │
+sub delay_seconds                                │ takes x · gives nothing
+  begin dup while      # check if the count has reached zero │ n1   (n1 starts as x, then n1 − 1 each pass)
+                                                 ↳ n1 starts as x, then n1 − 1 each pass
+    1 minus 1000 delay # subtract one and delay 1s │ delay(ms 1000) → n1 − 1
+                                                 ↳ delay ms 1000
+  repeat                                         │ ↻ same stack each pass
+  drop return          # remove the 0 from the stack and return │ returns · leaves nothing
+                                                 │
+sub delay_minutes                                │ takes x · gives nothing
+  begin dup while                                │ n2   (n2 starts as x, then n2 − 1 each pass)
+                                                 ↳ n2 starts as x, then n2 − 1 each pass
+    1 minus 60 delay_seconds # subtract one and delay 1min │ delay_seconds(60) → n2 − 1
+                                                 ↳ delay_seconds 60: delay ms 1000
+  repeat                                         │ ↻ same stack each pass
+  drop return                # remove the 0 from the stack and return │ returns · leaves nothing
+                                                 │
+
+warnings: none

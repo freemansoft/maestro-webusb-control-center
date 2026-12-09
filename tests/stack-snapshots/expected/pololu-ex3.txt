@@ -1,0 +1,27 @@
+compiled for the Micro Maestro
+
+begin                                            │ empty
+  4000 0 servo # set servo 0 to 1.00 ms          │ servo(target 4000, channel 0) → empty
+                                                 ↳ servo target 4000, channel 0
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+  5000 0 servo # 1.25 ms                         │ servo(target 5000, channel 0) → empty
+                                                 ↳ servo target 5000, channel 0
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+  6000 0 servo # 1.50 ms                         │ servo(target 6000, channel 0) → empty
+                                                 ↳ servo target 6000, channel 0
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+  7000 0 servo # 1.75 ms                         │ servo(target 7000, channel 0) → empty
+                                                 ↳ servo target 7000, channel 0
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+  8000 0 servo # 2.00 ms                         │ servo(target 8000, channel 0) → empty
+                                                 ↳ servo target 8000, channel 0
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+repeat                                           │ ↻ same stack each pass
+                                                 │
+
+warnings: none

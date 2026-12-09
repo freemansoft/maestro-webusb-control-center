@@ -30,7 +30,9 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     its stack effect and what it does, for the Script tab's command list and
     the doc; `scripts-panel.js`: the Script tab; `script-file.js`: opening
     and saving script files; `script-listing.js`: the listing, and which
-    source line an address is on;
+    source line an address is on; `stack-analyzer.js`: the stack column,
+    what's on the stack after each line, worked out without running the
+    script (no USB or page code);
   - `ui.js`: small helpers the panels share (reporting failures, the
     detect-baud warning, help folds, tables, downloads);
   - `build-info.js`: which build is running, from `version.txt`, for the
@@ -69,7 +71,9 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     mode changed.
 
   Input channels show their analog reading, or high or low on the Mini
-  Maestros' digital-only inputs (channel 12 and up on the Mini 18 and 24). On
+  Maestros' digital-only inputs (channel 12 and up on the Mini 18 and 24).
+  Wiring a button, switch or pot to an input, and why a button needs a
+  pull-up resistor: [docs/wiring-inputs.md](docs/wiring-inputs.md). On
   a Mini, the Status tab also shows performance flags. While the serial mode
   is "UART, detect baud rate", the Status, Sequences and Settings tabs warn
   that the Maestro sends no servo pulses until it receives 0xAA on RX.
@@ -122,7 +126,11 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
   against Pololu's, the script upload against a fake Micro, the Mini Maestros'
   settings, status, PWM and Mini 24 pull-ups against a fake Mini (the fakes
   are in `tests/fake-maestro.mjs`), the docs' command table, build info,
-  script files, and the samples.
+  script files, the samples, and the stack column: its whole output for
+  every sample, Pololu's examples and the scripts in
+  `tests/stack-snapshots/scripts/` is saved in `tests/stack-snapshots/expected/`
+  and compared line by line. When the column changes on purpose, run
+  `node tests/stack-snapshots.mjs --update` and read the diff.
 
 Tested on macOS with Chrome, a Micro Maestro 6 (firmware 1.04) and a Mini
 Maestro 18 (firmware 1.02): the page opened each board and read its settings
@@ -159,6 +167,15 @@ What the app can't do, and why.
     and Edge save back to the same file; dropping a file on the editor opens
     it), uploads it, and starts it (from the beginning or a subroutine),
     stops, continues or steps it, showing the running line and the stack.
+    A gray stack column beside the editor (it can be turned off) is an
+    experimental static stack analysis: it shows what each line's commands
+    are given and what's on the stack after it, worked out without running
+    the script, and warns about lines that go wrong only when it runs: too
+    few numbers for a command, too many for the stack, loops that grow or
+    shrink the stack each time round, and code that never runs.
+    In a narrow window (under about 830 pixels) the column and its checkbox
+    are hidden for lack of room, but its warnings are still listed under the
+    editor (a known gap: see Planned work).
     [samples/](samples/README.md) has scripts for the Micro Maestro 6 test
     board below, including one program made smaller step by step, and
     [samples/mini/](samples/mini/README.md) has scripts for the Mini Maestro
@@ -332,6 +349,13 @@ GitHub. A copy run from `web/` has no `version.txt` and shows **local build**.
 
 ## Planned work
 
+- A script simulator in the page, to run and step a script with no board:
+  [docs/simulator-plan.md](docs/simulator-plan.md).
+- The stack column in a narrow window: it's hidden there for lack of room,
+  along with its checkbox, but its warnings still appear under the editor
+  and can't be turned off. Either show the column some other way (below the
+  editor, or over it on demand), or keep its checkbox and let it turn the
+  warnings off too.
 - Turn a sequence into a script, so it can run on the Maestro by itself.
 - Mini Maestros: try a Mini 12 and a Mini 24.
 - Publish automatically on merge to main (a GitHub Actions workflow), instead
@@ -378,6 +402,10 @@ The sources this app was built from, most useful first.
 MIT; see [LICENSE](LICENSE).
 
 ## Notes
+
+See [docs/wiring-inputs.md](docs/wiring-inputs.md) for wiring buttons,
+switches and potentiometers to a Maestro's inputs (pull-up resistors, analog
+and digital-only channels).
 
 See [docs/maestro-usb-protocol.md](docs/maestro-usb-protocol.md) for the USB
 protocol, which values were measured on the Micro 6 or the Mini 18, and which come from

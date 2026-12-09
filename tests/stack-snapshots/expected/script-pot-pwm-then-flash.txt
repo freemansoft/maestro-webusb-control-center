@@ -1,0 +1,20 @@
+compiled for the Mini Maestro
+
+# LED brightness follows the pot: PWM on channel 12, period 4080 (11.7 kHz) │ #
+begin                                            │ empty
+  0 get_position 4 times   # pot reading 0-1023 -> on time 0-4092 │ pos(ch 0) × 4
+  4080 min                 # no more than the period (fully on) │ min(pos(ch 0) × 4, 4080)
+  4080 pwm                                       │ pwm(on time min(pos(ch 0) × 4, 4080), period 4080) → empty
+                                                 ↳ pwm on time min(pos(ch 0) × 4, 4080), period 4080
+repeat                                           │ ↻ same stack each pass
+                                                 │
+# flash light                                    │ #
+begin                                            │ ⚠ never runs
+                                                 ↳ This never runs: the code before it doesn't lead here (a loop that never ends, or QUIT, comes first), and nothing jumps here.
+  8000 12 servo 500 delay                        │ never runs
+  4000 12 servo 500 delay                        │ never runs
+repeat                                           │ never runs
+                                                 │
+
+warnings:
+  line 9: This never runs: the code before it doesn't lead here (a loop that never ends, or QUIT, comes first), and nothing jumps here.

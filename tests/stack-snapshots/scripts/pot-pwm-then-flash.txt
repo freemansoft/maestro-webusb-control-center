@@ -1,0 +1,12 @@
+# LED brightness follows the pot: PWM on channel 12, period 4080 (11.7 kHz)
+begin
+  0 get_position 4 times   # pot reading 0-1023 -> on time 0-4092
+  4080 min                 # no more than the period (fully on)
+  4080 pwm
+repeat
+
+# flash light
+begin
+  8000 12 servo 500 delay
+  4000 12 servo 500 delay
+repeat

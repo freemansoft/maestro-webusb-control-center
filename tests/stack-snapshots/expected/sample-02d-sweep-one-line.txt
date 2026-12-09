@@ -1,0 +1,26 @@
+compiled for the Micro Maestro
+
+# Servo sweep, version D: all the positions pushed at once. │ #
+# Numbers next to each other become a single instruction, so five small │ #
+# numbers cost 7 bytes. They come off the stack last-pushed first, so they │ #
+# are written in reverse.                        │ #
+begin                                            │ empty
+  80 70 60 50 40                                 │ 80 · 70 · 60 · 50 · 40
+  step step step step step                       │ step(40), step(50), step(60), step(70), step(80) → empty
+                                                 ↳ step 40: servo target 4000, channel 0; delay ms 500
+                                                 ↳ step 50: servo target 5000, channel 0; delay ms 500
+                                                 ↳ step 60: servo target 6000, channel 0; delay ms 500
+                                                 ↳ step 70: servo target 7000, channel 0; delay ms 500
+                                                 ↳ step 80: servo target 8000, channel 0; delay ms 500
+repeat                                           │ ↻ same stack each pass
+                                                 │
+sub step                                         │ takes x · gives nothing
+  100 times                                      │ x × 100
+  0 servo                                        │ servo(target x × 100, channel 0) → empty
+                                                 ↳ servo target x × 100, channel 0
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none

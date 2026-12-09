@@ -1,0 +1,55 @@
+compiled for the Mini Maestro
+
+# Mini Maestro 12, 18 and 24: the Maestro talks to itself over serial. The script sends │ #
+# "set channel 2's target" out of TX with SERIAL_SEND_BYTE; a wire takes it back into RX, │ #
+# where the Maestro's command handler sets channel 2's target (06's mailbox). The script │ #
+# then reads channel 2 and makes it the LED's brightness, so the LED fades up and down │ #
+# only if the bytes made the round trip. The script never sets channel 2 itself. │ #
+# The red LED lights whenever what came back isn't what was sent. │ #
+# Needs: a wire from TX to RX; serial mode "UART, fixed baud rate" (Settings tab; any baud, │ #
+# since the board talks to itself); channel 2 Servo, speed and acceleration 0, nothing │ #
+# plugged in; the LED on channel 12 (Output). On a Mini 12 the PWM output is channel 8. │ #
+begin                                            │ empty
+  3968                                   # the number to send: 3968-8000, channel 2's range │ 3968
+  begin dup 8000 less_than while         # up    │ n1   (n1 starts as 3968, then n1 + 64 each pass)
+                                                 ↳ n1 starts as 3968, then n1 + 64 each pass
+    dup 2 send_target  20 delay  show            │ send_target(n1, 2), delay(ms 20), show(n1) → n1
+                                                 ↳ send_target n1, 2: serial_send_byte byte 132; serial_send_byte byte 2; serial_send_byte byte n1 & 127; serial_send_byte byte n1 >> 7
+                                                 ↳ delay ms 20
+                                                 ↳ show n1: pwm on time min(max(…, 0), 4080), period 4080
+    64 plus                                      │ n1 + 64
+  repeat                                         │ ↻ same stack each pass
+  begin dup 3968 greater_than while      # and down │ n2   (n2 starts as n1, then n2 − 64 each pass)
+                                                 ↳ n2 starts as n1, then n2 − 64 each pass
+    64 minus                                     │ n2 − 64
+    dup 2 send_target  20 delay  show            │ send_target(n2 − 64, 2), delay(ms 20), show(n2 − 64) → n2 − 64
+                                                 ↳ send_target n2 − 64, 2: serial_send_byte byte 132; serial_send_byte byte 2; serial_send_byte byte (n2 − 64) & 127; serial_send_byte byte (n2 − 64) >> 7
+                                                 ↳ delay ms 20
+                                                 ↳ show n2 − 64: pwm on time min(max(…, 0), 4080), period 4080
+  repeat                                         │ ↻ same stack each pass
+  drop                                           │ empty
+repeat                                           │ ↻ same stack each pass
+                                                 │
+# Takes value, channel. Sends Pololu's compact "set target" command: 0x84, the channel, │ #
+# then the value's low 7 bits and its high 7 bits. │ #
+sub send_target                                  │ takes a b · gives nothing
+  0x84 serial_send_byte                          │ serial_send_byte(byte 132) → a · b
+                                                 ↳ serial_send_byte byte 132
+  serial_send_byte                       # the channel │ serial_send_byte(byte b) → a
+                                                 ↳ serial_send_byte byte b
+  dup 127 bitwise_and serial_send_byte   # low 7 bits │ serial_send_byte(byte a & 127) → a
+                                                 ↳ serial_send_byte byte a & 127
+  7 shift_right serial_send_byte         # high 7 bits │ serial_send_byte(byte a >> 7) → empty
+                                                 ↳ serial_send_byte byte a >> 7
+  return                                         │ returns · leaves nothing
+                                                 │
+# Takes the number sent and keeps it. Reads channel 2: what came back over RX. │ #
+sub show                                         │ takes x · gives x
+  2 get_position                                 │ x · pos(ch 2)
+  dup 3968 minus 0 max 4080 min 4080 pwm # the LED's brightness, as in 06 │ pwm(on time min(max(…, 0), 4080), period 4080) → x · pos(ch 2)
+                                                 ↳ pwm on time min(max(…, 0), 4080), period 4080
+  over not_equals if led_on else led_off endif   │ x
+  return                                         │ returns · leaves x
+                                                 │
+
+warnings: none

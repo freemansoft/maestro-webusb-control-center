@@ -12,10 +12,12 @@
 // rejects it and asks for -1.
 //
 //   compileScript(source, { mini })
-//     -> { mini, bytecode, subroutines, subroutineTable, crc, lines, warnings }
+//     -> { mini, bytecode, subroutines, subroutineTable, crc, lines, warnings, program, labels }
 //   throws ScriptError { message, line, column } (1-based) on the first error.
 //   warnings: [{ message, line, column }] for scripts that compile but can overflow the call
 //   stack (see callDepthWarnings).
+//   program and labels: the instruction list the bytes were made from (see compileScript) and
+//   each label's index in it, for stack-analyzer.js.
 //
 // mini is true for the Mini Maestro 12, 18 and 24, false for the Micro Maestro 6.
 
@@ -216,7 +218,8 @@ function parseNumber(word) {
 }
 
 // Instructions: { kind, word, ... } where kind is
-//   "op" (opcode), "literal" (values), "jump" (opcode, label), "call" (name),
+//   "op" (opcode), "literal" (values, and words: each value's word, as a run of numbers can
+//   span lines), "jump" (opcode, label), "call" (name),
 //   "label" (name), "sub" (name). Labels and subs take no bytes.
 export function compileScript(source, { mini = false } = {}) {
   const limits = mini ? LIMITS.mini : LIMITS.micro;
@@ -321,8 +324,9 @@ export function compileScript(source, { mini = false } = {}) {
         if (last.values.length >= limits.stack)
           throw error(word, `Too many numbers in a row: the ${limits.name}'s stack holds ${limits.stack}.`);
         last.values.push(value);
+        last.words.push(word);
       } else {
-        program.push({ kind: "literal", values: [value], word });
+        program.push({ kind: "literal", values: [value], word, words: [word] });
       }
       continue;
     }
@@ -405,5 +409,5 @@ export function compileScript(source, { mini = false } = {}) {
   }
   const bytecode = Uint8Array.from(bytes);
   const warnings = callDepthWarnings(program, labels, subs, limits);
-  return { mini, bytecode, subroutines, subroutineTable, crc: crc16(bytecode, crc16(crcTable)), lines, warnings };
+  return { mini, bytecode, subroutines, subroutineTable, crc: crc16(bytecode, crc16(crcTable)), lines, warnings, program, labels };
 }

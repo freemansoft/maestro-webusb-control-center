@@ -1,0 +1,26 @@
+compiled for the Micro Maestro
+
+# Checks the wire from channel 5 (Output) to channel 3 (Input). │ #
+# Drives 5 high, then low, reads 3 each time, and lights the red LED │ #
+# only while the reading matches. A steady LED blink means the wire works; │ #
+# a dark LED means it doesn't.                   │ #
+begin                                            │ empty
+  8000 5 servo  50 delay        # output high (6000 or more is high) │ servo(target 8000, channel 5), delay(ms 50) → empty
+                                                 ↳ servo target 8000, channel 5
+                                                 ↳ delay ms 50
+  3 get_position 512 greater_than                │ pos(ch 3) > 512
+  0 5 servo  50 delay           # output low     │ servo(target 0, channel 5), delay(ms 50) → pos(ch 3) > 512
+                                                 ↳ servo target 0, channel 5
+                                                 ↳ delay ms 50
+  3 get_position 512 less_than                   │ pos(ch 3) > 512 · pos(ch 3) < 512
+  logical_and                                    │ … and …
+  if led_on else led_off endif                   │ empty
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+  led_off                                        │ empty
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+repeat                                           │ ↻ same stack each pass
+                                                 │
+
+warnings: none

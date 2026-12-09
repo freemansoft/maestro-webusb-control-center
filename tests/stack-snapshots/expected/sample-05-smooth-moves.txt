@@ -1,0 +1,28 @@
+compiled for the Micro Maestro
+
+# Smooth back-and-forth on servo 0, using speed and acceleration limits. │ #
+# get_moving_state waits for each move to finish before starting the next. │ #
+3 0 acceleration                                 │ acceleration(accel 3, channel 0) → empty
+                                                 ↳ acceleration accel 3, channel 0
+30 0 speed                                       │ speed(speed 30, channel 0) → empty
+                                                 ↳ speed speed 30, channel 0
+begin                                            │ empty
+  4000 0 servo                                   │ servo(target 4000, channel 0) → empty
+                                                 ↳ servo target 4000, channel 0
+  wait_until_stopped                             │ wait_until_stopped() → empty
+                                                 ↳ wait_until_stopped
+  8000 0 servo                                   │ servo(target 8000, channel 0) → empty
+                                                 ↳ servo target 8000, channel 0
+  wait_until_stopped                             │ wait_until_stopped() → empty
+                                                 ↳ wait_until_stopped
+repeat                                           │ ↻ same stack each pass
+                                                 │
+sub wait_until_stopped                           │ takes nothing · gives nothing
+  begin                                          │ empty
+    get_moving_state                             │ moving
+  while                                          │ empty
+  repeat                                         │ ↻ same stack each pass
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none

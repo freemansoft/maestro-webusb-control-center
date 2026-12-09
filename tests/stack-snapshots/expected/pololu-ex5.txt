@@ -1,0 +1,26 @@
+compiled for the Micro Maestro
+
+begin                                            │ empty
+  40 frame                                       │ frame(40) → empty
+                                                 ↳ frame 40: servo target 4000, channel 0; delay ms 500
+  50 frame                                       │ frame(50) → empty
+                                                 ↳ frame 50: servo target 5000, channel 0; delay ms 500
+  60 frame                                       │ frame(60) → empty
+                                                 ↳ frame 60: servo target 6000, channel 0; delay ms 500
+  70 frame                                       │ frame(70) → empty
+                                                 ↳ frame 70: servo target 7000, channel 0; delay ms 500
+  80 frame                                       │ frame(80) → empty
+                                                 ↳ frame 80: servo target 8000, channel 0; delay ms 500
+repeat                                           │ ↻ same stack each pass
+                                                 │
+# loads a frame specified in 25 us units         │ #
+sub frame                                        │ takes x · gives nothing
+  100 times                                      │ x × 100
+  0 servo                                        │ servo(target x × 100, channel 0) → empty
+                                                 ↳ servo target x × 100, channel 0
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none

@@ -1,0 +1,27 @@
+compiled for the Micro Maestro
+
+# Servo sweep, version B: the repeated part moved into a subroutine. │ #
+# Same motion as 02a. Each step is now just its position and a one-byte call. │ #
+begin                                            │ empty
+  4000 step                                      │ step(4000) → empty
+                                                 ↳ step 4000: servo target 4000, channel 0; delay ms 500
+  5000 step                                      │ step(5000) → empty
+                                                 ↳ step 5000: servo target 5000, channel 0; delay ms 500
+  6000 step                                      │ step(6000) → empty
+                                                 ↳ step 6000: servo target 6000, channel 0; delay ms 500
+  7000 step                                      │ step(7000) → empty
+                                                 ↳ step 7000: servo target 7000, channel 0; delay ms 500
+  8000 step                                      │ step(8000) → empty
+                                                 ↳ step 8000: servo target 8000, channel 0; delay ms 500
+repeat                                           │ ↻ same stack each pass
+                                                 │
+# Takes a position from the stack, sends servo 0 there and waits. │ #
+sub step                                         │ takes x · gives nothing
+  0 servo                                        │ servo(target x, channel 0) → empty
+                                                 ↳ servo target x, channel 0
+  500 delay                                      │ delay(ms 500) → empty
+                                                 ↳ delay ms 500
+  return                                         │ returns · leaves nothing
+                                                 │
+
+warnings: none
