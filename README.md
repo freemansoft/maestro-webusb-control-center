@@ -202,10 +202,8 @@ What the app can't do, and why.
     encoding
     ([docs/maestro-script-bytecode.md](docs/maestro-script-bytecode.md)), and
     the app's compiler matches the DLL's output for every test script in
-    [tools/bytecode-reference](tools/bytecode-reference/README.md), the
-    Micro samples included (`node --test`). The Mini samples in
-    `samples/mini/`, except `05`, were written later and haven't been through
-    Pololu's compiler.
+    [tools/bytecode-reference](tools/bytecode-reference/README.md), every
+    sample included, Micro and Mini (`node --test`).
   - The Maestro stores only compiled bytecode and has no USB request to read
     it back, so the app can't show the script on the board. It compares the
     board's SCRIPT_CRC with the editor's script to say whether they match.

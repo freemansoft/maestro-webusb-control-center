@@ -5,7 +5,7 @@ and how those bytes get onto the board. Pololu doesn't publish the bytecode, and
 (`Bytecode.dll` in the [Pololu USB SDK](https://github.com/pololu/pololu-usb-sdk/tree/master/Maestro/Bytecode))
 ships without source. Everything here was found by running that DLL as a black box: loading
 it from .NET, reading its public types (the opcode enum and keyword table), and compiling
-the test scripts (284 of them, the samples included) for both the Micro and Mini Maestros. The harness, the test scripts and
+the test scripts (291 of them, the samples included) for both the Micro and Mini Maestros. The harness, the test scripts and
 the DLL's output are in [tools/bytecode-reference](../tools/bytecode-reference/README.md).
 `golden.json` there is the reference: the app's compiler,
 [web/script-compiler.js](../web/script-compiler.js), matches it byte for byte (bytes, CRC,
