@@ -3,14 +3,13 @@
 // Run from the repository root with:  node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Maestro } from "../web/maestro.js";
 import { compileScript } from "../web/script-compiler.js";
-import { fakeMicro } from "./fake-maestro.mjs";
+import { fakeMicro, connect } from "./fake-maestro.mjs";
 
 const SCRIPT = "begin 4000 frame 8000 frame repeat\nsub frame 0 servo 500 delay return";
 
 test("upload writes the table and code, sets SCRIPT_CRC and reinitializes", async () => {
-  const device = fakeMicro(), maestro = new Maestro(device, { log: () => {} });
+  const device = fakeMicro(), maestro = connect(device);
   const compiled = compileScript(SCRIPT, { mini: false });
   await maestro.uploadScript(compiled);
 
@@ -36,7 +35,7 @@ test("upload writes the table and code, sets SCRIPT_CRC and reinitializes", asyn
 });
 
 test("a full-size script gets no QUIT", async () => {
-  const device = fakeMicro(), maestro = new Maestro(device, { log: () => {} });
+  const device = fakeMicro(), maestro = connect(device);
   const source = "begin " + "dup ".repeat(1021) + "repeat";     // 1021 + 3 = 1024 bytes
   const compiled = compileScript(source, { mini: false });
   assert.equal(compiled.bytecode.length, 1024);
@@ -46,14 +45,14 @@ test("a full-size script gets no QUIT", async () => {
 });
 
 test("upload refuses scripts that don't fit, before erasing anything", async () => {
-  const device = fakeMicro(), maestro = new Maestro(device, { log: () => {} });
+  const device = fakeMicro(), maestro = connect(device);
   await assert.rejects(maestro.uploadScript(compileScript("begin " + "dup ".repeat(1022) + "repeat")), /1025 bytes/);
   await assert.rejects(maestro.uploadScript(compileScript("1 2 plus", { mini: true })), /Mini/);
   assert.deepEqual(device.log, []);
 });
 
 test("start, stop, step and restart", async () => {
-  const device = fakeMicro(), maestro = new Maestro(device, { log: () => {} });
+  const device = fakeMicro(), maestro = connect(device);
   await maestro.startScript();
   await maestro.stopScript();
   await maestro.stepScript();
@@ -74,7 +73,7 @@ test("start, stop, step and restart", async () => {
 });
 
 test("run at startup writes SCRIPT_DONE (0 runs it), reinitializes and reads it back", async () => {
-  const device = fakeMicro(), maestro = new Maestro(device, { log: () => {} });
+  const device = fakeMicro(), maestro = connect(device);
   // As after readSettings(): saving settings looks up each channel to resend its target.
   maestro.settings = { channels: Array.from({ length: 6 }, (_, ch) => ({ ch, mode: "Servo", min: 62, max: 125 })) };
   await maestro.saveScriptRunsAtStartup(true);
@@ -87,7 +86,7 @@ test("run at startup writes SCRIPT_DONE (0 runs it), reinitializes and reads it 
 });
 
 test("hasScript compares SCRIPT_CRC", async () => {
-  const device = fakeMicro(), maestro = new Maestro(device, { log: () => {} });
+  const device = fakeMicro(), maestro = connect(device);
   const compiled = compileScript(SCRIPT);
   maestro.settings = { scriptCrc: 0xdedc };
   assert.equal(maestro.hasScript(compiled), false);

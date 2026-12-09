@@ -36,7 +36,7 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
   - `ui.js`: small helpers the panels share (reporting failures, the
     detect-baud warning, help folds, tables, downloads);
   - `build-info.js`: which build is running, from `version.txt`, for the
-    header;
+    status bar;
   - `connection.js`: WebUSB support check, device picker, opening the device,
     noticing an unplug;
   - `maestro.js`: the Maestro's USB protocol and stored-value encodings, with
@@ -175,7 +175,7 @@ What the app can't do, and why.
     shrink the stack each time round, IF and ELSE leaving different depths,
     POKE past the top of the stack, subroutines that can return with
     different depths, and code that never runs (the full list is in
-    `web/stack-analyzer.js` and the page's About Stack Trace).
+    `web/stack-analyzer.js` and the page's About stack tracing).
     In a narrow window (under about 830 pixels) the column and its checkbox
     are hidden for lack of room, but its warnings are still listed under the
     editor (a known gap: see Planned work).

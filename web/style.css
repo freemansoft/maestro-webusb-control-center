@@ -266,7 +266,6 @@ input[type=number]:invalid { border-color: var(--bad); background: #fdf0ef; }
 button.small { padding: .15rem .5rem; font-size: .9em; }
 
 /* Script tab. */
-/* Lines don't wrap, so each stays beside its line of the stack column. */
 #script-source {
   display: block;
   width: 100%;
@@ -280,12 +279,10 @@ button.small { padding: .15rem .5rem; font-size: .9em; }
   background: #fff;
   color: var(--ink);
   tab-size: 2;
-  white-space: pre;
-  overflow-x: auto;
 }
 #script-source:focus { outline: 2px solid var(--blue-500); outline-offset: 1px; }
 /* The top of the Script tab in two columns, the editor's and the stack column's: About scripts
-   and About Stack Trace; the file buttons and "Show static stack analysis"; the editor and the
+   and About stack tracing; the file buttons and "Show static stack analysis"; the editor and the
    stack column. With the analysis off, only its checkbox stays. On a narrow screen it's one
    column, without the stack column or its checkbox. */
 .script-editor { display: grid; grid-template-columns: minmax(0, var(--editor-width)) minmax(12rem, 26rem); column-gap: .35rem; align-items: start; }

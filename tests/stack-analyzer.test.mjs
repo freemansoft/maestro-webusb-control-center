@@ -10,7 +10,8 @@ import { cases, compileAny } from "./stack-snapshots.mjs";
 
 const analyze = (source, mini = false) => analyzeStack(compileScript(source, { mini }), source);
 // The column's text for each line, "" where it shows nothing.
-const column = (source, mini) => analyze(source, mini).lines.map((l) => l?.text ?? "");
+const texts = (result) => result.lines.map((l) => l?.text ?? "");
+const column = (source, mini) => texts(analyze(source, mini));
 // The index of the first line containing text, or that is exactly text (trimmed).
 const lineOf = (source, text) => source.split("\n").findIndex((l) => l.includes(text));
 const lineIs = (source, text) => source.split("\n").findIndex((l) => l.trim() === text);
@@ -20,13 +21,13 @@ const sample = (path) => readFileSync(new URL(`../samples/${path}`, import.meta.
 
 test("numbers pushed together are used one at a time by a subroutine", () => {
   const src = sample("02d-sweep-one-line.txt");
-  const r = analyze(src), col = column(src);
+  const r = analyze(src), col = texts(r);
   assert.equal(col[lineOf(src, "80 70 60 50 40")], "80 · 70 · 60 · 50 · 40");
   assert.equal(col[lineOf(src, "step step")], "step(40), step(50), step(60), step(70), step(80) → empty");
   assert.equal(col[lineOf(src, "sub step")], "takes x · gives nothing");
   assert.equal(col[lineOf(src, "100 times")], "x × 100");
-  // The first call takes the last number pushed: the 40, so servo 0 gets 4000.
-  // The tooltip starts with the line's full text, then each call: the first takes the 40.
+  // The tooltip starts with the line's full text, then each call: the first takes the last
+  // number pushed, the 40, so servo 0 gets 4000.
   assert.equal(tooltip(r.lines[lineOf(src, "step step")])[0], col[lineOf(src, "step step")]);
   assert.equal(tooltip(r.lines[lineOf(src, "step step")])[1], "step 40: servo target 4000, channel 0; delay ms 500");
   assert.equal(col[lineOf(src, "repeat")], "↻ same stack each pass");
@@ -70,13 +71,14 @@ test("a subroutine's arguments, results and use of the whole stack", () => {
   assert.deepEqual(col.slice(0, 2), ["add(1, 2) → stops", "takes a b · gives a + b"]);
   assert.deepEqual(tooltip(analyze(src).lines[0]), ["add(1, 2) → stops", "add 1, 2"]);
   const table = sample("02e-sweep-table.txt");
-  assert.equal(column(table)[lineOf(table, "sub play_all")], "uses up the stack · gives nothing");
-  assert.equal(column(table)[lineIs(table, "play_all")], "play_all(the whole stack) → empty");
+  const tableColumn = column(table);
+  assert.equal(tableColumn[lineOf(table, "sub play_all")], "uses up the stack · gives nothing");
+  assert.equal(tableColumn[lineIs(table, "play_all")], "play_all(the whole stack) → empty");
 });
 
 test("code after a loop that never ends is marked as never running", () => {
   const src = "begin\n  0 get_position 4 times\n  4080 min\n  4080 pwm\nrepeat\n\n# flash light\nbegin\n  8000 12 servo 500 delay\nrepeat";
-  const r = analyze(src, true), col = column(src, true);
+  const r = analyze(src, true), col = texts(r);
   assert.equal(col[3], "pwm(on time min(pos(ch 0) × 4, 4080), period 4080) → empty");
   assert.deepEqual(col.slice(7), ["⚠ never runs", "never runs", "never runs"]);
   assert.deepEqual(r.warnings.map((w) => w.line), [8]);
@@ -88,7 +90,7 @@ test("a subroutine whose loop keeps taking numbers never returns, and has no arg
   const src = ["sub regular", "  500 5120 5120 5120 0 0 0 frame_0..5", "  500 6656 6656 6656 frame_0..2",
     "  500 5120 5120 5120 frame_0..2", "return", "sub frame_0..5", "  5 servo 4 servo 3 servo 2 servo 1 servo 0 servo",
     "  delay", "  return", "sub frame_0..2", "begin", "  2 servo 1 servo 0 servo", "  delay", "  repeat"].join("\n");
-  const r = analyze(src), col = column(src);
+  const r = analyze(src), col = texts(r);
   assert.equal(col[0], "takes nothing · doesn't return");
   assert.equal(col[2], "frame_0..2(numbers until they run out) → …");
   assert.equal(col[3], "⚠ never runs");

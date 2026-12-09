@@ -363,7 +363,7 @@ export function compileScript(source, { mini = false } = {}) {
   const addresses = [];
   let address = 0;
   for (const inst of program) { addresses.push(address); address += size(inst); }
-  for (const [name, sub] of subs) sub.address = addresses[program.findIndex((p) => p.kind === "sub" && p.name === name)];
+  for (const sub of subs.values()) sub.address = addresses[sub.index];
 
   // Bytes.
   const bytes = [];

@@ -122,10 +122,10 @@ export function render({ maestro, settings }) {
       "<b>Save as</b> picks a new one; elsewhere Save downloads the file. Ctrl+S (⌘S) in the editor saves. " +
       "The line next to the buttons says whether the editor has changes that aren't in a file.</p>" +
       '<p class="note">While <b>Show static stack analysis</b> is on, the gray column beside the editor shows ' +
-      "what's on the stack after each line; <b>About Stack Trace</b>, above it, explains it.</p>" +
+      "what's on the stack after each line; <b>About stack tracing</b>, above it, explains it.</p>" +
       `<p class="note">This ${esc(maestro.model.name)} holds ${limits.maxBytes} bytes of script, ` +
       `${limits.stack} numbers on the stack and ${limits.callStack} nested subroutine calls.</p>`) + "</div>" +
-    `<div class="stack-about">${help("About Stack Trace", STACK_ABOUT)}</div>` +
+    `<div class="stack-about">${help("About stack tracing", STACK_ABOUT)}</div>` +
     '<p class="button-row script-files"><button id="script-open" class="slim" title="Open a script file">Open file…</button> ' +
     '<button id="script-save" class="slim" title="Save the script to a file (Ctrl+S)">Save</button> ' +
     '<button id="script-save-as" class="slim" title="Save the script to a new file">Save as…</button> ' +
@@ -314,8 +314,8 @@ function recompile() {
   const limits = maestro.model.script;
   compiled = null;
   clearStack();
-  const out = $("script-compile"), warnings = $("script-warnings");
-  warnings.innerHTML = "";
+  showWarnings([]);
+  const out = $("script-compile");
   if (!box.value.trim()) {
     out.innerHTML = '<span class="note">Empty. Type a script, or start from the example shown in the box.</span> ' +
       '<button id="script-example">Use the example</button>';
@@ -333,7 +333,10 @@ function recompile() {
         `Compiled: ${n} of ${limits.maxBytes} bytes, ${compiled.subroutines.length} subroutine(s), CRC 0x${hex(compiled.crc)}` +
         (tooBig ? ". Too big for this Maestro." : ".") + "</span>";
       if (tooBig) compiled = null;
-      else warnings.innerHTML = compiledWarnings(showStack());
+      else {
+        const stackWarnings = showStack();
+        showWarnings([...compiled.warnings, ...stackWarnings]);
+      }
     } catch (e) {
       if (e.line === undefined) throw e;
       out.innerHTML = `<span class="bad">${esc(e.message)}</span> <button id="script-goto">Show</button>`;
@@ -352,19 +355,21 @@ function recompile() {
   showBoard(settings);
 }
 
-function compiledWarnings(stackWarnings) {
-  shownWarnings = [...compiled.warnings, ...stackWarnings].sort((a, b) => a.line - b.line);
-  return shownWarnings.map((w, i) =>
+// The warnings under the editor, in line order, each with a Show button (shownWarnings keeps
+// them for the buttons).
+function showWarnings(list) {
+  shownWarnings = [...list].sort((a, b) => a.line - b.line);
+  $("script-warnings").innerHTML = shownWarnings.map((w, i) =>
     `<li class="warn">Line ${w.line}: ${esc(w.message)} <button data-warning="${i}">Show</button></li>`).join("");
 }
 
-const clearStack = () => { const lines = $("script-stack-lines"); if (lines) lines.innerHTML = ""; };
+const clearStack = () => { $("script-stack-lines").innerHTML = ""; };
 
 // The stack column for the editor's script, just compiled (nothing while it's turned off).
 // Returns its warnings, for the list under the editor.
 function showStack() {
   const lines = $("script-stack-lines");
-  if (!lines || !stackOn()) return [];
+  if (!stackOn()) return [];
   let result;
   try {
     result = analyzeStack(compiled, $("script-source").value);
@@ -413,12 +418,10 @@ function insertWord(word) {
 
 // Whether the Maestro holds the script in the editor.
 function showBoard(settings) {
-  const el = $("script-board");
-  if (!el) return;
-  const board = `the Maestro's script has CRC 0x${hex(settings.scriptCrc)}`;
-  el.innerHTML = !compiled ? `<span class="note">On the board: ${board}.</span>`
+  const crc = `CRC 0x${hex(settings.scriptCrc)}`;
+  $("script-board").innerHTML = !compiled ? `<span class="note">On the board: the Maestro's script has ${crc}.</span>`
     : ctx.maestro.hasScript(compiled) ? '<span class="note">The Maestro holds this script.</span>'
-    : `<span class="note">The Maestro holds a different script (CRC 0x${hex(settings.scriptCrc)}); upload to replace it.</span>`;
+    : `<span class="note">The Maestro holds a different script (${crc}); upload to replace it.</span>`;
 }
 
 // ---- Live state ----
