@@ -31,8 +31,8 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     the doc; `scripts-panel.js`: the Script tab; `script-file.js`: opening
     and saving script files; `script-listing.js`: the listing, and which
     source line an address is on; `stack-analyzer.js`: the stack column,
-    what's on the stack after each line, worked out without running the
-    script (no USB or page code);
+    an experimental static stack analysis: what's on the stack after each
+    line, worked out without running the script (no USB or page code);
   - `ui.js`: small helpers the panels share (reporting failures, the
     detect-baud warning, help folds, tables, downloads);
   - `build-info.js`: which build is running, from `version.txt`, for the
@@ -172,7 +172,10 @@ What the app can't do, and why.
     are given and what's on the stack after it, worked out without running
     the script, and warns about lines that go wrong only when it runs: too
     few numbers for a command, too many for the stack, loops that grow or
-    shrink the stack each time round, and code that never runs.
+    shrink the stack each time round, IF and ELSE leaving different depths,
+    POKE past the top of the stack, subroutines that can return with
+    different depths, and code that never runs (the full list is in
+    `web/stack-analyzer.js` and the page's About Stack Trace).
     In a narrow window (under about 830 pixels) the column and its checkbox
     are hidden for lack of room, but its warnings are still listed under the
     editor (a known gap: see Planned work).

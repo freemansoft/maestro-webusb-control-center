@@ -11,7 +11,7 @@
 //   node tests/stack-snapshots.mjs --update
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { compileScript, SCRIPT_LIMITS } from "../web/script-compiler.js";
+import { compileScript } from "../web/script-compiler.js";
 import { analyzeStack } from "../web/stack-analyzer.js";
 
 const here = (path) => new URL(path, import.meta.url);
@@ -35,16 +35,21 @@ export function cases() {
   return list;
 }
 
+// A script compiled for the Micro Maestro, or for a Mini if it needs one (it uses a Mini-only
+// command); throws if it compiles for neither.
+export function compileAny(source) {
+  try { return compileScript(source); } catch { return compileScript(source, { mini: true }); }
+}
+
 // The column as text: each line of the script, then "│" and what the column shows, with the
-// tooltip's lines below it after "↳"; then the warnings. A script that doesn't compile says so.
+// tooltip's other lines below it after "↳"; then the warnings. A script that doesn't compile
+// says so.
 export function snapshot(source) {
   const src = source.replace(/\r\n/g, "\n");
-  let compiled, mini = false;
-  try { compiled = compileScript(src); } catch {
-    try { compiled = compileScript(src, { mini: true }); mini = true; } catch (e) { return `does not compile: ${e.message}\n`; }
-  }
-  const { lines, warnings } = analyzeStack(compiled, src, mini ? SCRIPT_LIMITS.mini : SCRIPT_LIMITS.micro);
-  const out = [`compiled for the ${mini ? "Mini" : "Micro"} Maestro`, ""];
+  let compiled;
+  try { compiled = compileAny(src); } catch (e) { return `does not compile: ${e.message}\n`; }
+  const { lines, warnings } = analyzeStack(compiled, src);
+  const out = [`compiled for the ${compiled.mini ? "Mini" : "Micro"} Maestro`, ""];
   src.split("\n").forEach((line, i) => {
     const l = lines[i];
     out.push(`${line.padEnd(48)} │ ${l?.text ?? ""}`.trimEnd());
@@ -55,7 +60,12 @@ export function snapshot(source) {
   return out.join("\n") + "\n";
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes("--update")) {
-  for (const { name, source } of cases()) writeFileSync(expectedFile(name), snapshot(source));
-  console.log(`wrote ${cases().length} snapshots to tests/stack-snapshots/expected/`);
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (!process.argv.includes("--update")) {
+    console.log("Rewrites the stack column snapshots: node tests/stack-snapshots.mjs --update");
+  } else {
+    const all = cases();
+    for (const { name, source } of all) writeFileSync(expectedFile(name), snapshot(source));
+    console.log(`wrote ${all.length} snapshots to tests/stack-snapshots/expected/`);
+  }
 }

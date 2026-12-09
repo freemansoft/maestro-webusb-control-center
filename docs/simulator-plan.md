@@ -24,8 +24,9 @@ Maestro emulator. The pieces it needs do have good models elsewhere:
 **The compiled bytecode, not the source.** It takes the same bytes as an upload: the bytecode,
 the subroutine table, the Micro or Mini limits. Two benefits:
 - it checks the compiler too;
-- its program counter means what the board's does, so the Running line and the editor's line
-  highlight work unchanged.
+- its program counter means what the board's does, so the Running line ("at 0x0012 (line 5)")
+  works unchanged. Highlighting the running line in the editor would be new work, useful for
+  the board too.
 
 The parts:
 

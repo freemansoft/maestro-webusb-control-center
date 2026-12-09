@@ -7,7 +7,7 @@
 // file's script goes, so settings file exports include it. Whether the board holds the script
 // in the editor is told by comparing SCRIPT_CRC with the compiled script's CRC.
 
-import { compileScript, SCRIPT_LIMITS } from "./script-compiler.js";
+import { compileScript } from "./script-compiler.js";
 import { analyzeStack } from "./stack-analyzer.js";
 import { listing, lineAt } from "./script-listing.js";
 import { COMMANDS, KEYWORD_HELP } from "./script-commands.js";
@@ -45,10 +45,12 @@ let ctx = null;            // {maestro, settings, save}
 let compiled = null;       // the editor's script, compiled, or null if it has an error
 let compileTimer = null;
 let shownWarnings = [];    // the compiler's and the stack column's, as listed under the editor
-// Whether the stack column is shown: kept in this browser for every Maestro.
-const STACK_KEY = "maestro.stackColumn";
-const stackOn = () => localStorage.getItem(STACK_KEY) !== "off";
-// The fold under the stack column.
+// Whether the stack column is shown: kept in this browser for every Maestro, and on if the
+// browser won't keep it.
+const STACK_KEY = "maestro-stack-column";
+const stackOn = () => { try { return localStorage.getItem(STACK_KEY) !== "off"; } catch { return true; } };
+const setStackOn = (on) => { try { localStorage.setItem(STACK_KEY, on ? "on" : "off"); } catch { /* not kept */ } };
+// The fold above the stack column.
 const STACK_ABOUT = "<ul class=\"note\">" + [
   "An <b>experimental static stack analysis</b>, worked out from the script without running it. It isn't " +
     "part of the script, it can be wrong or incomplete, and it doesn't replace trying the script on a board. " +
@@ -58,7 +60,8 @@ const STACK_ABOUT = "<ul class=\"note\">" + [
   "<code>empty</code>: the line used up every number. <code>#</code>: the line is only a comment. " +
     "<code>never runs</code>: the script can't get there, such as a second loop after one that never ends.",
   "Values are numbers, readings such as <code>pos(ch 2)</code>, and what was done to them, such as " +
-    "<code>pos(ch 2) − 3968</code>. <code>…</code> stands for values that can't be known.",
+    "<code>pos(ch 2) − 3968</code>. <code>?</code> is a value that can't be known. <code>…</code> is part " +
+    "of a long value left out, or, at the start of a stack, numbers below it that can't be known.",
   "A subroutine's line says what it takes and gives. Its arguments are named <code>x</code>, or " +
     "<code>a b c</code> deepest first.",
   "<code>n1</code>, <code>n2</code>… are numbers that change, such as a loop counter, or one that depends on " +
@@ -69,9 +72,10 @@ const STACK_ABOUT = "<ul class=\"note\">" + [
     "reads \"more than 10 ms since the time saved in n1\".",
   "End a line with <code>#: name</code> to name the value it leaves on top.",
   "⚠ marks a line that goes wrong only when the script runs: too few numbers for a command, more than the " +
-    "stack holds, or a loop that leaves the stack bigger or smaller each time round. These are also listed " +
-    "under the editor.",
-  "Hover over a long line to see its full text, and the whole of any warning.",
+    "stack holds, a loop that leaves the stack bigger or smaller each time round, IF and ELSE leaving " +
+    "different numbers on the stack, POKE past the top of the stack, a subroutine that can return with " +
+    "different numbers on the stack, or code that never runs. These are also listed under the editor.",
+  "Hover over a line to see its full text, what its subroutine calls do, and the whole of any warning.",
 ].map((b) => `<li>${b}</li>`).join("") + "</ul>";
 // The Maestro and editor text last shown, to notice when the editor gets a script from
 // elsewhere (another Maestro, an imported settings file): the open file no longer applies.
@@ -117,7 +121,8 @@ export function render({ maestro, settings }) {
       "on the editor). In Chrome and Edge, Save writes back to the file you opened or last saved, and " +
       "<b>Save as</b> picks a new one; elsewhere Save downloads the file. Ctrl+S (⌘S) in the editor saves. " +
       "The line next to the buttons says whether the editor has changes that aren't in a file.</p>" +
-      '<p class="note">The gray column beside the editor is a static stack analysis: see <b>About Stack Trace</b> above it.</p>' +
+      '<p class="note">While <b>Show static stack analysis</b> is on, the gray column beside the editor shows ' +
+      "what's on the stack after each line; <b>About Stack Trace</b>, above it, explains it.</p>" +
       `<p class="note">This ${esc(maestro.model.name)} holds ${limits.maxBytes} bytes of script, ` +
       `${limits.stack} numbers on the stack and ${limits.callStack} nested subroutine calls.</p>`) + "</div>" +
     `<div class="stack-about">${help("About Stack Trace", STACK_ABOUT)}</div>` +
@@ -216,7 +221,7 @@ export function wire(c) {
   // The stack column scrolls with the editor, and can be turned off.
   box.onscroll = () => { $("script-stack").scrollTop = box.scrollTop; };
   $("script-stack-on").onchange = () => {
-    localStorage.setItem(STACK_KEY, $("script-stack-on").checked ? "on" : "off");
+    setStackOn($("script-stack-on").checked);
     $("script-editor").classList.toggle("with-stack", stackOn());
     recompile();
   };
@@ -308,10 +313,10 @@ function recompile() {
   const { maestro, settings } = ctx;
   const limits = maestro.model.script;
   compiled = null;
+  clearStack();
   const out = $("script-compile"), warnings = $("script-warnings");
   warnings.innerHTML = "";
   if (!box.value.trim()) {
-    showStack(null);
     out.innerHTML = '<span class="note">Empty. Type a script, or start from the example shown in the box.</span> ' +
       '<button id="script-example">Use the example</button>';
     $("script-example").onclick = () => {
@@ -328,10 +333,9 @@ function recompile() {
         `Compiled: ${n} of ${limits.maxBytes} bytes, ${compiled.subroutines.length} subroutine(s), CRC 0x${hex(compiled.crc)}` +
         (tooBig ? ". Too big for this Maestro." : ".") + "</span>";
       if (tooBig) compiled = null;
-      else warnings.innerHTML = compiledWarnings(showStack(box.value, limits));
+      else warnings.innerHTML = compiledWarnings(showStack());
     } catch (e) {
       if (e.line === undefined) throw e;
-      showStack(null);
       out.innerHTML = `<span class="bad">${esc(e.message)}</span> <button id="script-goto">Show</button>`;
       $("script-goto").onclick = () => select(e.line, e.column);
     }
@@ -354,15 +358,16 @@ function compiledWarnings(stackWarnings) {
     `<li class="warn">Line ${w.line}: ${esc(w.message)} <button data-warning="${i}">Show</button></li>`).join("");
 }
 
-// The stack column for the compiled script (none for null, or when it's turned off). Returns its
-// warnings, for the list under the editor.
-function showStack(text, limits) {
+const clearStack = () => { const lines = $("script-stack-lines"); if (lines) lines.innerHTML = ""; };
+
+// The stack column for the editor's script, just compiled (nothing while it's turned off).
+// Returns its warnings, for the list under the editor.
+function showStack() {
   const lines = $("script-stack-lines");
-  if (!lines) return [];
-  if (text === null || !compiled || !stackOn()) { lines.innerHTML = ""; return []; }
+  if (!lines || !stackOn()) return [];
   let result;
   try {
-    result = analyzeStack(compiled, text, limits.mini ? SCRIPT_LIMITS.mini : SCRIPT_LIMITS.micro);
+    result = analyzeStack(compiled, $("script-source").value);
   } catch (e) {
     console.error("stack column:", e);                  // the column is a help, not a reason to stop
     lines.innerHTML = '<div class="stack-line">(not available for this script)</div>';

@@ -91,7 +91,7 @@ const speedToByte = (v) => {
   while (v >= 32 && e < 7) { v >>= 1; e++; }
   return v >= 32 ? 0xff : (v << 3) | e;
 };
-export const byteToSpeed = (b) => (b >> 3) << (b & 7);
+const byteToSpeed = (b) => (b >> 3) << (b & 7);
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 

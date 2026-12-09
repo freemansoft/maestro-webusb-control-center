@@ -1,38 +1,44 @@
 // An experimental static stack analysis for the Script tab's stack column: what's on the stack
 // after each line of a script, worked out without running it. No USB or page code here.
 //
-//   analyzeStack(compiled, source, limits)
+//   analyzeStack(compiled, source)
 //     -> { lines: [{ text, warn, title } | null, ...] (one per source line, index = line - 1),
 //          warnings: [{ line, column, message }] }
 //
-// compiled is compileScript's result (its program and labels are the instruction list); source
-// is the script's text; limits is SCRIPT_LIMITS.micro or .mini (script-compiler.js).
+// compiled is compileScript's result (its program, labels and subroutines; mini says which
+// limits apply); source is the script's text. title is the line's full text, then the details
+// behind it, for its tooltip.
 //
-// How it works: every path through the program is followed with a model of the stack, whose
-// values are kept as expressions: a number, "pos(ch 2)", "x × 100". Each command's effect comes
-// from its inputs in script-commands.js. Where paths meet (after IF … ELSE … ENDIF, at the top
-// of a loop) the stacks are merged; a value that differs between them gets a name, n1, n2…:
-// a number that changes, as a loop counter does, so `n1 80 plus` shows "n1 + 80". The line where
-// it starts says what it is: "n1 starts as 0, then n1 + 80 each pass", or "n1 is 6000 or 8000"
-// after IF … ELSE. Where they
-// hold different numbers of values the depth is no longer known: shown as "…" below the values
-// that are.
+// How it works (analyze, below): every path through the program is followed with a model of
+// the stack, whose values are kept as expressions: a number, "pos(ch 2)", "x × 100". Each
+// command's effect comes from its inputs in script-commands.js. Where paths meet (after IF … ELSE
+// … ENDIF, at the top of a loop) the stacks are merged. A value that differs between them gets a
+// name, n1, n2…: a number that changes, as a loop counter does, so `n1 80 plus` shows "n1 + 80".
+// The line where it starts says what it is: "n1 starts as 0, then n1 + 80 each pass", or "n1 is
+// 6000 or 8000" after IF … ELSE. Where the paths hold different numbers of values, the depth is no
+// longer known: shown as "…" below the values that are. "?" is a value that can't be known.
 //
 // Subroutines are analyzed once each, with their arguments named (x, or a, b, c…, deepest
 // first): how many numbers they take, what they give back, and what their commands are given.
 // A call applies that to the caller's values, so `40 step` shows step's servo getting 4000.
+// Each GET_MS reading is named (ms, or ms1, ms2… when there are several, and per call when it's
+// in a subroutine), since each reads a different time.
 //
-// Warnings, for what goes wrong only when the script runs:
+// Warnings (describe, below), for what goes wrong only when the script runs:
 //   - a command that needs more numbers than are on the stack (stack underflow);
-//   - more numbers than the stack holds (overflow);
+//   - more numbers than the stack holds (overflow), where the stack first goes over;
 //   - a loop that leaves a different number of values each time round (it overflows or runs
 //     out), except one that tests DEPTH, which is meant to use up the stack;
-//   - the ways into a line (IF and ELSE) leaving different numbers of values.
+//   - the ways into a line (IF and ELSE) leaving different numbers of values;
+//   - POKE to a place past the top of the stack;
+//   - a subroutine that can return with different numbers of values;
+//   - code that never runs;
+//   - a script too complicated to follow all the way.
 //
 // A line ending in "#: name" names the value it leaves on top, for the lines after it. A line
 // that's only a comment shows "#", so the column's lines are easy to match with the script's.
 
-import { OPCODES } from "./script-compiler.js";
+import { OPCODES, SCRIPT_LIMITS } from "./script-compiler.js";
 import { COMMANDS } from "./script-commands.js";
 
 const NAMES = Object.fromEntries(Object.entries(OPCODES).map(([name, op]) => [op, name]));
@@ -40,18 +46,24 @@ const INPUTS = new Map(COMMANDS.map((c) => [c.name, c.in]));
 const MAX_TEXT = 30;          // longest text shown for one value before its inner parts become "…"
 const MAX_SHOWN = 6;          // values shown per line; deeper ones are counted
 const MAX_STEPS = 200000;     // a safety limit on the work for one script
+const MAX_EFFECTS = 4;        // a call's commands listed in its tooltip
 
 // ---- Values ----
-// { k: "lit", n } a known number; { k: "op", name, args } a command's result; { k: "param", name }
-// a subroutine argument; { k: "named", name } from "#: name"; { k: "vary", id } differs between
-// the paths that meet at one place (id: that place and the value's position, shown as n1, n2…);
-// { k: "unknown" }. depthOf marks DEPTH's result, so WHILE can tell a DEPTH loop.
+// { k: "lit", n } a known number; { k: "op", name, args } a command's result (GET_MS's also has
+// at, its instruction, and via, the calls it came back through); { k: "param", name } a
+// subroutine argument; { k: "named", name } from "#: name"; { k: "vary", at, pos, ret } differs
+// between the paths that meet at instruction at (ret: where a subroutine's returns meet),
+// pos from the top, shown as n1, n2…; { k: "unknown" }. depthOf marks DEPTH's result, so WHILE
+// can tell a DEPTH loop.
 
 const s16 = (v) => ((v & 0xffff) ^ 0x8000) - 0x8000;
 const lit = (n, extra = {}) => ({ k: "lit", n: s16(n), ...extra });
 const UNKNOWN = { k: "unknown" };
 const isLit = (v) => v.k === "lit";
 const key = (v) => JSON.stringify(v);
+// Map keys for the names of vary values and timer readings.
+const varyKey = (v) => `${v.ret ? "r" : ""}${v.at}.${v.pos}`;
+const readingKey = (v) => `${v.at}|${(v.via ?? []).join("/")}`;
 
 // [result or null when not certain, symbol]. Division, MOD and SHIFT_RIGHT are folded only for
 // non-negative numbers, where the Maestro's result is certain.
@@ -72,7 +84,8 @@ const UNARY = {
   BITWISE_NOT: [(a) => ~a, (x) => `~${x}`], POSITIVE: [(a) => +(a > 0), (x) => `${x} > 0`],
   NEGATIVE: [(a) => +(a < 0), (x) => `${x} < 0`], NONZERO: [(a) => +(a !== 0), (x) => `${x} ≠ 0`],
 };
-const RESULTS = new Set([...Object.keys(BINARY), ...Object.keys(UNARY), "GET_POSITION", "GET_MS", "GET_MOVING_STATE", "PEEK"]);
+// Commands, besides the ones with their own case in step, that leave a result.
+const RESULTS = new Set([...Object.keys(BINARY), ...Object.keys(UNARY), "GET_POSITION", "GET_MOVING_STATE"]);
 
 // A command's result, worked out when its arguments are known numbers.
 function op(name, args) {
@@ -83,66 +96,80 @@ function op(name, args) {
   return { k: "op", name, args };
 }
 
-// A subroutine's value with its arguments replaced by the caller's values.
-// via is the call's instruction index: a timer reading made inside the subroutine is a
-// different reading for each call, so it's marked with the call (and the calls it came through).
+// A subroutine's value with its arguments replaced by the caller's values. via is the call's
+// instruction index: a timer reading made inside the subroutine is a different reading for each
+// call, so it's marked with the call (and the calls it came back through).
 function substitute(v, params, args, via) {
   if (v.k === "param") return args[params.findIndex((p) => p.name === v.name)] ?? UNKNOWN;
-  if (v.k === "op" && v.name === "GET_MS") return { ...v, via: v.via ? `${via}/${v.via}` : `${via}` };
+  if (v.k === "op" && v.name === "GET_MS") return { ...v, via: [via, ...(v.via ?? [])] };
   if (v.k === "op") return op(v.name, v.args.map((a) => substitute(a, params, args, via)));
   return v;
 }
-const readingKey = (v) => `${v.at}|${v.via ?? ""}`;
+
+// ---- Text ----
+// names: { vary: varyKey -> "n1", ms: readingKey -> "ms1" }, made by describe.
 
 const infix = (v) => v.k === "op" && ((BINARY[v.name] && v.name !== "MIN" && v.name !== "MAX") || UNARY[v.name]);
 
 // A value as text, showing d levels of its parts; deeper parts become "…".
-function text(v, d) {
+function text(v, d, names) {
   switch (v.k) {
     case "lit": return String(v.n);
     case "param": case "named": return v.name;
     case "unknown": return "?";
-    case "vary": return varyNames.get(v.id) ?? "n";
+    case "vary": return names.vary.get(varyKey(v)) ?? "n";
   }
-  if (v.name === "GET_MS") return msNames.get(readingKey(v)) ?? "ms";
+  if (v.name === "GET_MS") return names.ms.get(readingKey(v)) ?? "ms";
   if (v.name === "GET_MOVING_STATE") return "moving";
   if (v.name === "DEPTH") return "depth";
-  if (v.name === "GET_POSITION") return `pos(ch ${isLit(v.args[0]) ? v.args[0].n : d > 0 ? text(v.args[0], d - 1) : "…"})`;
+  if (v.name === "GET_POSITION") return `pos(ch ${isLit(v.args[0]) ? v.args[0].n : d > 0 ? text(v.args[0], d - 1, names) : "…"})`;
   if (d === 0) return "…";
-  const part = (a) => { const t = text(a, d - 1); return infix(a) && t !== "…" ? `(${t})` : t; };
-  if (v.name === "PEEK") return `peek(${text(v.args[0], d - 1)})`;
-  if (v.name === "MIN" || v.name === "MAX") return `${v.name.toLowerCase()}(${text(v.args[0], d - 1)}, ${text(v.args[1], d - 1)})`;
+  const inner = (a) => text(a, d - 1, names);
+  const part = (a) => { const t = inner(a); return infix(a) && t !== "…" ? `(${t})` : t; };
+  if (v.name === "PEEK") return `peek(${inner(v.args[0])})`;
+  if (v.name === "MIN" || v.name === "MAX") return `${v.name.toLowerCase()}(${inner(v.args[0])}, ${inner(v.args[1])})`;
   if (BINARY[v.name]) return `${part(v.args[0])} ${BINARY[v.name][1]} ${part(v.args[1])}`;
   if (UNARY[v.name]) return UNARY[v.name][1](part(v.args[0]));
   return "?";
 }
-// Names for the values that change (n1, n2…), set for each analysis.
-let varyNames = new Map();
-// Names for the timer readings: each GET_MS reads the time when it runs, so each reading gets its
-// own name (ms1, ms2…), or just "ms" if there's one. A GET_MS in a subroutine is a different
-// reading at each call, so each call's gets its own name too.
-let msNames = new Map();
-export function render(v) {
-  for (let d = 3; d > 0; d--) { const t = text(v, d); if (t.length <= MAX_TEXT) return t; }
-  return text(v, 0);
+function render(v, names) {
+  for (let d = 3; d > 0; d--) { const t = text(v, d, names); if (t.length <= MAX_TEXT) return t; }
+  return text(v, 0, names);
 }
+
+// A stack, bottom to top: "… · 3 more · a · b".
+function stackText(s, names) {
+  if (!s.vals.length) return s.open ? "…" : "empty";
+  const shown = s.vals.slice(-MAX_SHOWN).map((v) => render(v, names)), hidden = s.vals.length - shown.length;
+  return (s.open ? "… · " : "") + (hidden ? `${hidden} more · ` : "") + shown.join(" · ");
+}
+
+// What a command or call was given. Short, for the column: "pwm(on time 2040, period 4080)";
+// long, for the tooltip, with a call's own commands: "step 40: servo target 4000, channel 0".
+const argsText = (t, names) => t.ins.map((n, k) => `${n} ${render(t.args[k], names)}`).join(", ");
+function given(t, names, short) {
+  if (t.call === undefined) return short ? `${t.name.toLowerCase()}(${argsText(t, names)})` : `${t.name.toLowerCase()} ${argsText(t, names)}`;
+  if (t.takesAll) return short ? `${t.call}(the whole stack)` : `${t.call}: uses up the stack`;
+  if (t.drains) return short ? `${t.call}(numbers until they run out)` : `${t.call}: keeps taking numbers until the stack runs out`;
+  const args = t.args.map((a) => render(a, names)).join(", ");
+  if (short) return `${t.call}(${args})`;
+  const effects = t.effects.slice(0, MAX_EFFECTS).map((e) => given(e, names, false));
+  return `${t.call}${args ? ` ${args}` : ""}` +
+    (effects.length ? `: ${effects.join("; ")}${t.effects.length > MAX_EFFECTS ? "; …" : ""}` : "");
+}
+
+const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
+const paramNames = (n) => (n === 1 ? ["x"] : Array.from({ length: n }, (_, i) => (i < 26 ? String.fromCharCode(97 + i) : `p${i + 1}`)));
 
 // ---- Stacks ----
 // { vals (bottom to top), open: values below these aren't known, whole: vals is the whole stack
 // (in a subroutine it's only what the subroutine has, until DEPTH shows it empty), pulled: how
 // many numbers a subroutine took from its caller }.
 
-function stackText(s) {
-  if (!s.vals.length) return s.open ? "…" : "empty";
-  const shown = s.vals.slice(-MAX_SHOWN).map(render), hidden = s.vals.length - shown.length;
-  return (s.open ? "… · " : "") + (hidden ? `${hidden} more · ` : "") + shown.join(" · ");
-}
-
-// Two stacks meeting at place `at`. A value that differs becomes the same vary value each time
-// (named by place and position from the top), so following a loop again doesn't change it.
-const mergeValue = (a, b, id) => (key(a) === key(b) ? a : { k: "vary", id });
-
-function merge(a, b, at) {
+// Two stacks meeting at instruction at (ret: a subroutine's returns). A value that differs
+// becomes the same vary value each time (place and position from the top), so following a loop
+// again doesn't change it.
+function merge(a, b, at, ret = false) {
   // In a subroutine, two stacks at the same depth relative to its start can have taken different
   // numbers of the caller's values: line them up, counting the ones not yet taken as unknown.
   if (a.open && b.open && a.pulled !== b.pulled && a.vals.length - a.pulled === b.vals.length - b.pulled) {
@@ -153,26 +180,36 @@ function merge(a, b, at) {
   const open = a.open || b.open || a.vals.length !== b.vals.length;
   const n = open ? Math.min(a.vals.length, b.vals.length) : a.vals.length;
   const vals = [];
-  for (let i = n; i > 0; i--) vals.push(mergeValue(a.vals.at(-i), b.vals.at(-i), `${at}.${i}`));
+  for (let pos = n; pos > 0; pos--) {
+    const x = a.vals.at(-pos), y = b.vals.at(-pos);
+    vals.push(key(x) === key(y) ? x : { k: "vary", at, pos, ...(ret ? { ret } : {}) });
+  }
   return { vals, open, whole: a.whole && b.whole, pulled: Math.max(a.pulled, b.pulled) };
 }
 
-const paramNames = (n) => (n === 1 ? ["x"] : Array.from({ length: n }, (_, i) => (i < 26 ? String.fromCharCode(97 + i) : `p${i + 1}`)));
+// ---- The analysis ----
 
-// ---- Analysis ----
-
-export function analyzeStack(compiled, source, limits) {
-  const { program, labels } = compiled;
+export function analyzeStack(compiled, source) {
   const sourceLines = source.split("\n");
-  if (!program.length) return { lines: sourceLines.map(() => null), warnings: [] };
+  if (!compiled.program.length) return { lines: sourceLines.map(() => null), warnings: [] };
+  return describe(analyze(compiled, sourceLines), sourceLines);
+}
+
+// Follows the program: the stack on the way into every instruction reached, from the start and
+// from each subroutine; what each instruction leaves and is given; subroutine summaries; loops
+// and joins whose paths had different depths; and what each n1, n2… is made of.
+function analyze(compiled, sourceLines) {
+  const { program, labels } = compiled;
+  const limits = compiled.mini ? SCRIPT_LIMITS.mini : SCRIPT_LIMITS.micro;
   // "#: name" at the end of a line.
   const named = new Map();
   sourceLines.forEach((l, i) => { const m = l.match(/#:\s*([^\s#]+)\s*$/); if (m) named.set(i + 1, m[1]); });
-  // The line an instruction ends on: a run of numbers (one instruction) can span lines.
-  const endLine = (p) => (p.kind === "literal" ? p.words.at(-1).line : p.word.line);
+  // The word an instruction ends on: a run of numbers (one instruction) can span lines.
+  const endWord = (p) => (p.kind === "literal" ? p.words.at(-1) : p.word);
+  const endLine = (p) => endWord(p).line;
   const lastOnLine = new Map();
   program.forEach((p, i) => { if (p.kind !== "label" && p.kind !== "sub") lastOnLine.set(endLine(p), i); });
-  const subAt = new Map(program.flatMap((p, i) => (p.kind === "sub" ? [[p.name, i]] : [])));
+  const subAt = new Map(compiled.subroutines.map((s) => [s.name, s.index]));
   const isOp = (i, name) => program[i]?.kind === "op" && NAMES[program[i].opcode] === name;
   const summaries = new Map(), BUSY = { busy: true };
   // The tops of loops: labels a jump goes back to.
@@ -183,10 +220,10 @@ export function analyzeStack(compiled, source, limits) {
   // rec, also records the stack after it, what its commands were given, and warnings.
   function step(i, input, counting, rec) {
     const p = program[i], s = { ...input, vals: [...input.vals] };
-    const warn = (message) => rec?.warnings.push({ line: p.word.line, column: p.word.column, message });
+    const warn = (message, short, word = endWord(p)) => rec?.warnings.push({ line: word.line, column: word.column, message, short });
     const need = (n, what) => {
       if (!s.open && s.vals.length < n)
-        warn(`${what} needs ${n} number${n === 1 ? "" : "s"}, but the stack has ${s.vals.length || "none"} here.`);
+        warn(`${what} needs ${n} number${n === 1 ? "" : "s"}, but the stack has ${s.vals.length || "none"} here.`, "too few numbers");
     };
     const pop = () => {
       if (s.vals.length) return s.vals.pop();
@@ -195,15 +232,18 @@ export function analyzeStack(compiled, source, limits) {
       return UNKNOWN;
     };
     const push = (...vs) => s.vals.push(...vs);
-    const took = (name, ins, args) => {
-      rec?.took.push({ name, ins, args });
-      rec?.effects.push({ name, ins, args });
-    };
+    const took = (name, ins, args) => rec?.took.push({ name, ins, args });
     const done = (next) => {
       if (named.has(endLine(p)) && lastOnLine.get(endLine(p)) === i && s.vals.length)
         s.vals[s.vals.length - 1] = { k: "named", name: named.get(endLine(p)) };
-      if (s.whole && !s.open && s.vals.length > limits.stack)
-        warn(`The stack holds ${limits.stack} numbers on the ${limits.name}; here it would have ${s.vals.length}.`);
+      // Overflow, warned where the stack first goes over the limit: for a run of numbers, at the
+      // number that goes over.
+      const before = input.whole && !input.open ? input.vals.length : 0;
+      if (s.whole && !s.open && s.vals.length > limits.stack && before <= limits.stack) {
+        const over = p.kind === "literal" ? limits.stack + 1 : s.vals.length;
+        const word = p.kind === "literal" ? p.words[limits.stack - before] : endWord(p);
+        warn(`The stack holds ${limits.stack} numbers on the ${limits.name}; here it would have ${over}.`, "overflow", word);
+      }
       if (rec) rec.out = s;
       return next;
     };
@@ -247,6 +287,7 @@ export function analyzeStack(compiled, source, limits) {
     switch (name) {
       case "QUIT": case "RETURN": return done([]);
       case "DEPTH": push(s.whole && !s.open ? lit(s.vals.length, { depthOf: true }) : { k: "op", name, args: [], depthOf: true }); break;
+      case "GET_MS": push({ k: "op", name, args: [], at: i }); break;
       case "DROP": need(1, "DROP"); pop(); break;
       case "DUP": { need(1, "DUP"); const x = pop(); push(x, x); break; }
       case "OVER": { need(2, "OVER"); const b = pop(), a = pop(); push(a, b, a); break; }
@@ -278,7 +319,7 @@ export function analyzeStack(compiled, source, limits) {
         const n = pop(), v = pop();
         if (s.whole && !s.open && isLit(n)) {
           if (n.n >= 0 && n.n < s.vals.length) s.vals[n.n] = v;
-          else warn(`POKE writes place ${n.n} from the bottom, but the stack has ${s.vals.length || "nothing"} there.`);
+          else warn(`POKE writes place ${n.n} from the bottom, but the stack has ${s.vals.length || "nothing"} there.`, "POKE past the stack");
         }
         took(name, ["value", "place"], [v, n]);
         break;
@@ -288,8 +329,7 @@ export function analyzeStack(compiled, source, limits) {
         need(ins.length, name);
         const args = [];
         for (let k = 0; k < ins.length; k++) args.unshift(pop());
-        if (name === "GET_MS") push({ k: "op", name, args: [], at: i });
-        else if (RESULTS.has(name)) push(op(name, args));
+        if (RESULTS.has(name)) push(op(name, args));
         else if (args.length) took(name, ins, args);
       }
     }
@@ -340,7 +380,7 @@ export function analyzeStack(compiled, source, limits) {
   function record(result) {
     const recs = new Map();
     for (const [i, s] of result.into) {
-      const rec = { out: s, took: [], effects: [], warnings: [] };
+      const rec = { took: [], warnings: [] };
       step(i, s, false, rec);
       recs.set(i, rec);
     }
@@ -371,11 +411,13 @@ export function analyzeStack(compiled, source, limits) {
       for (const [j, m] of full.met) if (m.from >= j) result.met.set(j, m);
     }
     const ends = returns(result);
-    const end = ends.length ? ends.reduce((a, b) => merge(a, b, `r${at}`)) : null;
+    const end = ends.length ? ends.reduce((a, b) => merge(a, b, at, true)) : null;
     const mixed = ends.every((e) => !e.open) && new Set(ends.map((e) => e.vals.length)).size > 1;
-    const summary = { name, takes, takesAll, drains, params, result, noReturn: !ends.length, outs: end && !end.open ? end.vals : null, mixed };
-    summary.recs = record(result);
-    summary.effects = [...summary.recs.values()].flatMap((r) => r.effects).filter((e) => !e.args.some((a) => a.k === "unknown"));
+    const recs = record(result);
+    // Its commands, for the tooltip at each call (not ones given values it can't know).
+    const effects = [...recs.values()].flatMap((r) => r.took).filter((t) => t.call === undefined && !t.args.some((a) => a.k === "unknown"));
+    const summary = { name, takes, takesAll, drains, params, result, recs, effects, mixed,
+      noReturn: !ends.length, outs: end && !end.open ? end.vals : null };
     summaries.set(name, summary);
     return summary;
   }
@@ -383,12 +425,12 @@ export function analyzeStack(compiled, source, limits) {
   // Main program, then every subroutine (called or not).
   const main = run(0, { vals: [], open: false, whole: true, pulled: 0 }, false);
   const contexts = [{ result: main, recs: record(main) }];
-  for (const name of subAt.keys()) { const s = summarize(name); contexts.push({ result: s.result, recs: s.recs, sub: s }); }
+  for (const name of subAt.keys()) { const s = summarize(name); contexts.push({ result: s.result, recs: s.recs }); }
   const owner = new Map();
   for (const c of contexts) for (const i of c.result.into.keys()) if (!owner.has(i)) owner.set(i, c);
 
   // Loops and joins whose paths had different depths.
-  const loopAt = new Map(), joinAt = new Map();          // instruction index -> message
+  const loopAt = new Map(), joinAt = new Map();          // instruction index -> what to say
   // A loop that tests DEPTH between its top and its first WHILE is meant to use up the stack.
   const testsDepth = (top) => {
     for (let i = top; i < program.length; i++) {
@@ -413,41 +455,12 @@ export function analyzeStack(compiled, source, limits) {
     }
   }
 
-  // n1, n2… for the values that change, in program order.
-  const ids = new Set();
-  const readings = new Map();                           // reading key -> [where it's taken or called]
-  const collect = (v) => {
-    if (v.k === "vary") ids.add(v.id);
-    else if (v.k === "op" && v.name === "GET_MS") readings.set(readingKey(v), [+String(v.via ?? v.at).split("/")[0], v.at]);
-    else if (v.k === "op") v.args.forEach(collect);
-  };
-  for (let i = 0; i < program.length; i++) if (isOp(i, "GET_MS")) readings.set(`${i}|`, [i, i]);
-  for (const c of contexts) for (const rec of c.recs.values()) {
-    rec.out.vals.forEach(collect);
-    for (const t of rec.took) (t.args ?? []).forEach(collect), (t.effects ?? []).forEach((e) => e.args.forEach(collect));
-  }
-  for (const s of summaries.values()) (s.outs ?? []).forEach(collect);
-  const order = (id) => id.split(".").map((x) => parseInt(x.replace(/\D/g, ""), 10));
-  const inOrder = [...readings].sort((a, b) => a[1][0] - b[1][0] || a[1][1] - b[1][1]).map(([k]) => k);
-  msNames = new Map(inOrder.map((k, n) => [k, inOrder.length > 1 ? `ms${n + 1}` : "ms"]));
-  varyNames = new Map([...ids].sort((a, b) => order(a)[0] - order(b)[0] || order(b)[1] - order(a)[1]).map((id, i) => [id, `n${i + 1}`]));
-  const given = (e) => `${e.name.toLowerCase()} ${e.ins.map((n, k) => `${n} ${render(e.args[k])}`).join(", ")}`;
-  const tookText = (t) => t.call === undefined ? given(t)
-    : t.takesAll ? `${t.call}: uses up the stack`
-    : t.drains ? `${t.call}: keeps taking numbers until the stack runs out`
-    : `${t.call}${t.args.length ? ` ${t.args.map(render).join(", ")}` : ""}` +
-      (t.effects.length ? `: ${t.effects.slice(0, 4).map(given).join("; ")}${t.effects.length > 4 ? "; …" : ""}` : "");
-  // What a command or call was given, short, for the column: "pwm(on time 2040, period 4080)".
-  const action = (t) => t.call === undefined
-    ? `${t.name.toLowerCase()}(${t.ins.map((n, k) => `${n} ${render(t.args[k])}`).join(", ")})`
-    : `${t.call}(${t.takesAll ? "the whole stack" : t.drains ? "numbers until they run out" : t.args.map(render).join(", ")})`;
-
-  // What each n1, n2… is, said where it starts (at the label where paths meet): its values on the
-  // ways in from before ("starts as 3968"), and on the way back round a loop ("then n1 + 64").
-  const defined = new Map();                            // label index -> ["n1 starts as 3968, …"]
+  // What each n1, n2… is, at the label where it starts: its values on the ways in from before,
+  // and on the way back round a loop. label index -> [{ value, first: [values], back: [values] | null }]
+  const defined = new Map();
   for (const c of contexts) for (const [j, st] of c.result.into) {
     if (program[j].kind !== "label") continue;
-    const slots = st.vals.map((v, k) => [v, st.vals.length - k]).filter(([v]) => v.k === "vary" && v.id.startsWith(`${j}.`));
+    const slots = st.vals.filter((v) => v.k === "vary" && !v.ret && v.at === j);
     if (!slots.length) continue;
     const ways = [];                                    // [from, stack arriving here]
     for (const [i, before] of c.result.into) {
@@ -455,15 +468,49 @@ export function analyzeStack(compiled, source, limits) {
       for (const [to, out] of step(i, before, false, null)) if (to === j) ways.push([i, out]);
     }
     ways.sort((x, y) => x[0] - y[0]);                   // in the order they're written
-    const said = (list) => [...new Map(list.filter(Boolean).map((v) => [key(v), render(v)])).values()].join(" or ") || "?";
-    defined.set(j, slots.map(([v, fromTop]) => {
-      const at = (back) => ways.filter(([i]) => (i >= j) === back).map(([, out]) => out.vals.at(-fromTop));
-      const first = said(at(false)), name = render(v);
-      return ways.some(([i]) => i >= j) ? `${name} starts as ${first}, then ${said(at(true))} each pass` : `${name} is ${first}`;
+    const loop = ways.some(([i]) => i >= j);
+    defined.set(j, slots.map((v) => {
+      const at = (back) => ways.filter(([i]) => (i >= j) === back).map(([, out]) => out.vals.at(-v.pos));
+      return { value: v, first: at(false), back: loop ? at(true) : null };
     }));
   }
 
+  return { program, labels, limits, endLine, isOp, contexts, owner, summaries, loopAt, joinAt, defined, gaveUp };
+}
+
+// Turns the analysis into the column: a name for each value that changes and each timer
+// reading, then each line's text and tooltip, and the warnings.
+function describe(facts, sourceLines) {
+  const { program, labels, endLine, isOp, contexts, owner, summaries, loopAt, joinAt, defined, gaveUp } = facts;
+
+  // n1, n2… in program order; ms1, ms2… in the order they're read (or called).
+  const varies = new Map(), readings = new Map();      // key -> value
+  const collect = (v) => {
+    if (v.k === "vary") varies.set(varyKey(v), v);
+    else if (v.k === "op" && v.name === "GET_MS") readings.set(readingKey(v), v);
+    else if (v.k === "op") v.args.forEach(collect);
+  };
+  for (let i = 0; i < program.length; i++) if (isOp(i, "GET_MS")) collect({ k: "op", name: "GET_MS", args: [], at: i });
+  for (const c of contexts) for (const rec of c.recs.values()) {
+    rec.out.vals.forEach(collect);
+    for (const t of rec.took) (t.args ?? []).forEach(collect), (t.effects ?? []).forEach((e) => e.args.forEach(collect));
+  }
+  for (const s of summaries.values()) (s.outs ?? []).forEach(collect);
+  const varyOrder = [...varies.values()].sort((a, b) => a.at - b.at || (a.ret ?? 0) - (b.ret ?? 0) || b.pos - a.pos);
+  const readOrder = [...readings.values()].sort((a, b) => (a.via?.[0] ?? a.at) - (b.via?.[0] ?? b.at) || a.at - b.at);
+  const names = {
+    vary: new Map(varyOrder.map((v, n) => [varyKey(v), `n${n + 1}`])),
+    ms: new Map(readOrder.map((v, n) => [readingKey(v), readOrder.length > 1 ? `ms${n + 1}` : "ms"])),
+  };
+  const show = (v) => render(v, names), stack = (s) => stackText(s, names);
+
+  // What each n1, n2… is: "n1 starts as 3968, then n1 + 64 each pass", "n1 is 6000 or 8000".
+  const said = (list) => [...new Map(list.filter(Boolean).map((v) => [key(v), show(v)])).values()].join(" or ") || "?";
+  const definedText = (d) => d.back ? `${show(d.value)} starts as ${said(d.first)}, then ${said(d.back)} each pass`
+    : `${show(d.value)} is ${said(d.first)}`;
+
   const lines = sourceLines.map(() => null), warnings = [];
+  const earlier = new Map();                            // line -> a warning for an earlier line of a run of numbers
   const byLine = new Map();
   for (const i of owner.keys()) {
     const line = endLine(program[i]);
@@ -474,58 +521,54 @@ export function analyzeStack(compiled, source, limits) {
     list.sort((a, b) => a - b);
     // Notes for the names this line introduces: a timer reading taken here, or by a call here.
     // With several calls to one subroutine on the line, each is numbered: "the 2nd now".
-    const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
     const calls = list.filter((i) => program[i].kind === "call");
     const callName = (i) => {
       const same = calls.filter((c) => program[c].name === program[i].name), name = program[i].name.toLowerCase();
       return same.length > 1 ? `the ${ordinal(same.indexOf(i) + 1)} ${name}` : name;
     };
-    const readHere = (i) => isOp(i, "GET_MS") ? [`${msNames.get(`${i}|`)} = the time now, in ms`]
-      : program[i].kind === "call" ? inOrder.filter((k) => k.split("|")[1].split("/")[0] === String(i))
-        .map((k) => `${msNames.get(k)} = the time when ${callName(i)} reads it, in ms`) : [];
-    const names = list.flatMap((i) => [...(defined.get(i) ?? []), ...readHere(i)]);
-    const messages = [], took = [], actions = [];
+    const readHere = (i) => isOp(i, "GET_MS") ? [`${show({ k: "op", name: "GET_MS", args: [], at: i })} = the time now, in ms`]
+      : program[i].kind === "call" ? readOrder.filter((v) => v.via?.[0] === i).map((v) => `${show(v)} = the time when ${callName(i)} reads it, in ms`)
+      : [];
+    const notes = list.flatMap((i) => [...(defined.get(i) ?? []).map(definedText), ...readHere(i)]);
+    // Warnings on this line: { message, short }.
+    const found = [], took = [];
+    const flag = (i, message, short) => { found.push({ message, short }); warnings.push({ line, column: program[i].word.column, message }); };
     for (const i of list) {
-      for (const w of owner.get(i).recs.get(i).warnings) { messages.push(w.message); warnings.push(w); }
-      took.push(...owner.get(i).recs.get(i).took.map(tookText));
-      actions.push(...owner.get(i).recs.get(i).took.map(action));
-      if (joinAt.has(i)) { messages.push(joinAt.get(i)); warnings.push({ line, column: program[i].word.column, message: joinAt.get(i) }); }
+      const rec = owner.get(i).recs.get(i);
+      for (const w of rec.warnings) { warnings.push(w); if (w.line === line) found.push(w); else earlier.set(w.line, w); }
+      took.push(...rec.took);
+      if (joinAt.has(i)) flag(i, joinAt.get(i), "depth differs");
     }
     const exec = list.filter((i) => program[i].kind !== "label" && program[i].kind !== "sub");
     const subLine = list.find((i) => program[i].kind === "sub");
-    let text = "", warn = messages.length ? messages[0] : null;
+    let text = "", loopWarn = false;
     if (subLine !== undefined) {
       const s = summaries.get(program[subLine].name);
       text = (s.takesAll ? "uses up the stack" : s.drains ? "takes ? (a loop keeps taking numbers)" : s.takes ? `takes ${s.params.map((p) => p.name).join(" ")}` : "takes nothing") +
-        " · " + (s.noReturn ? "doesn't return" : s.outs ? (s.outs.length ? `gives ${s.outs.map(render).join(" · ")}` : "gives nothing") : "gives ?");
-      if (s.mixed) {
-        const message = `${s.name.toLowerCase()} can return with different numbers on the stack.`;
-        messages.push(message); warnings.push({ line, column: program[subLine].word.column, message });
-        warn ??= message;
-      }
+        " · " + (s.noReturn ? "doesn't return" : s.outs ? (s.outs.length ? `gives ${s.outs.map(show).join(" · ")}` : "gives nothing") : "gives ?");
+      if (s.mixed) flag(subLine, `${s.name.toLowerCase()} can return with different numbers on the stack.`, "returns differ");
     } else {
       // The stack after the line: after its last instruction, or where paths meet if it ends at
       // a label (ENDIF, ELSE, BEGIN). A REPEAT line says how the loop leaves the stack instead.
       const lastExec = exec.at(-1), p = program[lastExec ?? list.at(-1)];
       const back = p.kind === "jump" && p.opcode === OPCODES.JUMP && labels.get(p.label) <= lastExec;
-      const last = back ? lastExec : list.at(-1), rec = owner.get(last).recs.get(last);
+      const last = back ? lastExec : list.at(-1), out = owner.get(last).recs.get(last).out;
       if (back && loopAt.has(last)) {
         const loop = loopAt.get(last);
-        if (loop.message) { messages.push(loop.message); warnings.push({ line, column: p.word.column, message: loop.message }); warn = loop.message; }
-        text = loop.text ?? "";
-        if (loop.warn) text = loop.warn;
-      } else if (back) text = rec.out.open ? "↻" : "↻ same stack each pass";
-      else if (isOp(last, "RETURN")) text = `returns · leaves ${rec.out.vals.length || rec.out.open ? stackText(rec.out) : "nothing"}`;
+        if (loop.message) { found.unshift({ message: loop.message }); warnings.push({ line, column: p.word.column, message: loop.message }); loopWarn = true; }
+        text = loop.warn ?? loop.text;
+      } else if (back) text = out.open ? "↻" : "↻ same stack each pass";
+      else if (isOp(last, "RETURN")) text = `returns · leaves ${out.vals.length || out.open ? stack(out) : "nothing"}`;
       else if (isOp(last, "QUIT")) text = "stops";
-      else text = stackText(rec.out);
+      else text = stack(out);
       // What the line's commands were given, then the stack it leaves: "pwm(…) → empty".
-      if (actions.length && !back) text = `${actions.join(", ")} → ${text}`;
-      if (names.length) text = `${text}   (${names.join("; ")})`;
+      if (took.length && !back) text = `${took.map((t) => given(t, names, true)).join(", ")} → ${text}`;
+      if (notes.length) text = `${text}   (${notes.join("; ")})`;
     }
-    if (!text && !warn) continue;
-    if (warn && !text.startsWith("loop:")) text = `⚠ ${text ? `${text} · ` : ""}${shortWarning(warn)}`;
-    else if (warn) text = `⚠ ${text}`;
-    lines[line - 1] = { text, warn: !!warn, title: [...names, ...took, ...messages].join("\n") };
+    if (!text && !found.length) continue;
+    if (loopWarn) text = `⚠ ${text}`;
+    else if (found.length) text = `⚠ ${text ? `${text} · ` : ""}${found[0].short}`;
+    lines[line - 1] = { text, warn: found.length > 0, title: [text, ...notes, ...took.map((t) => given(t, names, false)), ...found.map((w) => w.message)].join("\n") };
   }
   // A run of numbers over several lines is one instruction, shown on its last line above; each
   // earlier line shows the stack with that line's numbers pushed.
@@ -535,11 +578,15 @@ export function analyzeStack(compiled, source, limits) {
     const into = c.result.into.get(i);
     p.words.forEach((w, k) => {
       if (w.line === endLine(p) || p.words[k + 1]?.line === w.line || lines[w.line - 1]) return;
-      lines[w.line - 1] = { text: stackText({ ...into, vals: [...into.vals, ...p.values.slice(0, k + 1).map((n) => lit(n))] }), warn: false, title: "" };
+      const text = stack({ ...into, vals: [...into.vals, ...p.values.slice(0, k + 1).map((n) => lit(n))] });
+      const problem = earlier.get(w.line);
+      lines[w.line - 1] = problem ? { text: `⚠ ${text} · ${problem.short}`, warn: true, title: `${text}\n${problem.message}` }
+        : { text, warn: false, title: text };
     });
   }
   // Code that never runs: not reached from the start or from any subroutine. The first line of
   // each such stretch gets a warning; it's usually a second loop after one that never ends.
+  const NEVER = "This never runs: the code before it doesn't lead here (a loop that never ends, or QUIT, comes first), and nothing jumps here.";
   let warned = false;                                   // this stretch has its warning
   for (let i = 0; i < program.length; i++) {
     const p = program[i];
@@ -547,9 +594,8 @@ export function analyzeStack(compiled, source, limits) {
     for (const w of p.kind === "literal" ? p.words : [p.word]) {
       if (lines[w.line - 1]) continue;                  // a line that also has code that runs
       if (!warned) {
-        const message = "This never runs: the code before it doesn't lead here (a loop that never ends, or QUIT, comes first), and nothing jumps here.";
-        warnings.push({ line: w.line, column: w.column, message });
-        lines[w.line - 1] = { text: "⚠ never runs", warn: true, title: message };
+        warnings.push({ line: w.line, column: w.column, message: NEVER });
+        lines[w.line - 1] = { text: "⚠ never runs", warn: true, title: NEVER };
         warned = true;
       } else lines[w.line - 1] = { text: "never runs", warn: false, title: "" };
     }
@@ -558,15 +604,10 @@ export function analyzeStack(compiled, source, limits) {
   sourceLines.forEach((l, i) => { if (!lines[i] && l.trimStart().startsWith("#")) lines[i] = { text: "#", warn: false, title: "" }; });
   if (gaveUp) warnings.push({ line: 1, column: 1, message: "The script is too complicated to follow the stack all the way; the stack column may be incomplete." });
   const seen = new Set();
-  return { lines, warnings: warnings.filter((w) => { const k = `${w.line}:${w.message}`; return !seen.has(k) && seen.add(k); }).sort((a, b) => a.line - b.line) };
-}
-
-// A warning in a few words, for the column; the whole message is in its tooltip.
-function shortWarning(message) {
-  if (message.includes("needs")) return "too few numbers";
-  if (message.includes("holds")) return "overflow";
-  if (message.includes("ways into here")) return "depth differs";
-  if (message.includes("POKE")) return "POKE past the stack";
-  if (message.includes("return with different")) return "returns differ";
-  return "see tooltip";
+  return {
+    lines,
+    warnings: warnings.map(({ line, column, message }) => ({ line, column, message }))
+      .filter((w) => { const k = `${w.line}:${w.message}`; return !seen.has(k) && seen.add(k); })
+      .sort((a, b) => a.line - b.line),
+  };
 }

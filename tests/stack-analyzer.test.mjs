@@ -3,15 +3,19 @@
 // Run from the repository root with:  node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { compileScript, SCRIPT_LIMITS } from "../web/script-compiler.js";
+import { readFileSync } from "node:fs";
+import { compileScript } from "../web/script-compiler.js";
 import { analyzeStack } from "../web/stack-analyzer.js";
+import { cases, compileAny } from "./stack-snapshots.mjs";
 
-const analyze = (source, mini = false) =>
-  analyzeStack(compileScript(source, { mini }), source, mini ? SCRIPT_LIMITS.mini : SCRIPT_LIMITS.micro);
+const analyze = (source, mini = false) => analyzeStack(compileScript(source, { mini }), source);
 // The column's text for each line, "" where it shows nothing.
 const column = (source, mini) => analyze(source, mini).lines.map((l) => l?.text ?? "");
+// The index of the first line containing text, or that is exactly text (trimmed).
 const lineOf = (source, text) => source.split("\n").findIndex((l) => l.includes(text));
+const lineIs = (source, text) => source.split("\n").findIndex((l) => l.trim() === text);
+// The tooltip's lines.
+const tooltip = (line) => line.title.split("\n");
 const sample = (path) => readFileSync(new URL(`../samples/${path}`, import.meta.url), "utf8");
 
 test("numbers pushed together are used one at a time by a subroutine", () => {
@@ -22,7 +26,9 @@ test("numbers pushed together are used one at a time by a subroutine", () => {
   assert.equal(col[lineOf(src, "sub step")], "takes x · gives nothing");
   assert.equal(col[lineOf(src, "100 times")], "x × 100");
   // The first call takes the last number pushed: the 40, so servo 0 gets 4000.
-  assert.match(r.lines[lineOf(src, "step step")].title, /^step 40: servo target 4000, channel 0; delay ms 500/);
+  // The tooltip starts with the line's full text, then each call: the first takes the 40.
+  assert.equal(tooltip(r.lines[lineOf(src, "step step")])[0], col[lineOf(src, "step step")]);
+  assert.equal(tooltip(r.lines[lineOf(src, "step step")])[1], "step 40: servo target 4000, channel 0; delay ms 500");
   assert.equal(col[lineOf(src, "repeat")], "↻ same stack each pass");
 });
 
@@ -42,7 +48,7 @@ test("values are followed through commands, IF … ELSE and the mailbox", () => 
   assert.equal(col[lineOf(src, "4080 pwm")], "pwm(on time min(max(…, 0), 4080), period 4080) → empty");
   src = sample("03b-pot-three-positions.txt"); col = column(src);
   assert.equal(col[lineOf(src, "if 6000 else 8000 endif")], "pos(ch 4) · n1   (n1 is 6000 or 8000)");
-  assert.equal(col[src.split("\n").findIndex((l) => l.trim() === "endif")], "pos(ch 4) · n2   (n2 is 4000 or n1)");
+  assert.equal(col[lineIs(src, "endif")], "pos(ch 4) · n2   (n2 is 4000 or n1)");
   assert.equal(col[lineOf(src, "drop")], "empty");
 });
 
@@ -62,10 +68,10 @@ test("a subroutine's arguments, results and use of the whole stack", () => {
   const src = "1 2 add quit\nsub add\n  plus\n  return";
   const col = column(src);
   assert.deepEqual(col.slice(0, 2), ["add(1, 2) → stops", "takes a b · gives a + b"]);
-  assert.equal(analyze(src).lines[0].title, "add 1, 2");
+  assert.deepEqual(tooltip(analyze(src).lines[0]), ["add(1, 2) → stops", "add 1, 2"]);
   const table = sample("02e-sweep-table.txt");
   assert.equal(column(table)[lineOf(table, "sub play_all")], "uses up the stack · gives nothing");
-  assert.equal(column(table)[table.split("\n").findIndex((l) => l.trim() === "play_all")], "play_all(the whole stack) → empty");
+  assert.equal(column(table)[lineIs(table, "play_all")], "play_all(the whole stack) → empty");
 });
 
 test("code after a loop that never ends is marked as never running", () => {
@@ -97,7 +103,7 @@ test("each timer reading has its own name, so time differences read as now minus
   assert.equal(col[0], "ms1   (ms1 = the time now, in ms)");
   assert.equal(col[2], "n1 · (ms2 − n1) > 10   (ms2 = the time now, in ms)");
   assert.equal(col[3], "n2   (ms3 = the time now, in ms; n2 is n1 or ms3)");
-  assert.deepEqual(column("get_ms 100 plus"), ["ms + 100   (ms = the time now, in ms)"]);   // one reading: just "ms""
+  assert.deepEqual(column("get_ms 100 plus"), ["ms + 100   (ms = the time now, in ms)"]);   // one reading: just "ms"
 });
 
 test("a timer reading inside a subroutine is a different reading at each call", () => {
@@ -140,6 +146,9 @@ test("warnings: too few numbers, too many, loops and IF paths that change the de
   const thirty = Array.from({ length: 30 }, (_, i) => i).join(" ");
   assert.deepEqual(messages(`${thirty} led_on\n1 2 3 quit`), ["2: The stack holds 32 numbers on the Micro Maestro; here it would have 33."]);
   assert.deepEqual(messages(`${thirty} led_on\n1 2 3 quit`, true), []);
+  // Once, where the stack first goes over, even when later lines stay over; a run of numbers
+  // over several lines is warned on the line where it goes over.
+  assert.deepEqual(messages(`${thirty} led_on\n1 2\n3\n4 quit`), ["3: The stack holds 32 numbers on the Micro Maestro; here it would have 33."]);
   assert.deepEqual(messages("5 99 poke", true), ["1: POKE writes place 99 from the bottom, but the stack has nothing there."]);
   const r = analyze("4000 servo");
   assert.equal(r.lines[0].warn, true);
@@ -147,23 +156,16 @@ test("warnings: too few numbers, too many, loops and IF paths that change the de
 });
 
 test("every sample and every one of Pololu's examples gets no warnings", () => {
-  const cases = [];
-  for (const [dir, mini] of [["", false], ["mini/", true]]) {
-    for (const f of readdirSync(new URL(`../samples/${dir}`, import.meta.url)).filter((f) => f.endsWith(".txt")))
-      if (!f.includes("compile-error")) cases.push([`samples/${dir}${f}`, sample(dir + f), mini]);
-  }
-  const examples = readFileSync(new URL("../tools/bytecode-reference/pololu-examples.txt", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  for (const part of examples.split("=== ").slice(1)) {
-    const [name, ...rest] = part.split("\n");
-    const source = rest.join("\n");
-    let mini = false;
-    try { compileScript(source); } catch { mini = true; }       // the Mini-only examples
-    cases.push([`Pololu ${name}`, source, mini]);
-  }
-  assert.ok(cases.length >= 30);
-  for (const [name, src, mini] of cases) {
-    const r = analyze(src, mini);
+  // The same scripts as the snapshots, less the ones written to show a warning (script-…) and
+  // the sample that doesn't compile.
+  let checked = 0;
+  for (const { name, source } of cases().filter((c) => !c.name.startsWith("script-"))) {
+    let compiled;
+    try { compiled = compileAny(source); } catch { continue; }
+    const r = analyzeStack(compiled, source);
     assert.deepEqual(r.warnings, [], name);
     assert.ok(r.lines.some((l) => l), `${name}: shows something`);
+    checked++;
   }
+  assert.ok(checked >= 30, `${checked} scripts`);
 });

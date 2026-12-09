@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { cases, snapshot, expectedFile } from "./stack-snapshots.mjs";
 
-const UPDATE = "if the change is meant, run: node tests/stack-snapshots.mjs --update";
+const REWRITE = "node tests/stack-snapshots.mjs --update";
+const UPDATE = `if the change is meant, run: ${REWRITE}`;
 
 for (const { name, source } of cases()) {
   test(`stack column snapshot: ${name}`, () => {
@@ -25,5 +26,5 @@ for (const { name, source } of cases()) {
 test("every snapshot belongs to a script", () => {
   const names = new Set(cases().map((c) => `${c.name}.txt`));
   const extra = readdirSync(new URL("stack-snapshots/expected/", import.meta.url)).filter((f) => !names.has(f));
-  assert.deepEqual(extra, [], `snapshots with no script (delete them, or ${UPDATE.slice(3)})`);
+  assert.deepEqual(extra, [], `snapshots with no script: delete them`);
 });
