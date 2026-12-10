@@ -29,7 +29,8 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     `tests/script-compiler.test.mjs`); `script-commands.js`: every command,
     its stack effect and what it does, for the Script tab's command list and
     the doc; `scripts-panel.js`: the Script tab; `script-file.js`: opening
-    and saving script files; `script-listing.js`: the listing, and which
+    and saving script files; `sequence-script.js`: sequences made into a
+    script (no page code); `script-listing.js`: the listing, and which
     source line an address is on; `stack-analyzer.js`: the stack column,
     an experimental static stack analysis: what's on the stack after each
     line, worked out without running the script (no USB or page code);
@@ -101,6 +102,19 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     takes only its sequences, replacing the ones here or adding to them.
   - Saving settings, disconnecting or unplugging stops playback; each channel
     stays at its last target.
+  - **Copy sequence to script** and **Copy all sequences to script** turn
+    sequences into a script on the Script tab, so they run on the Maestro
+    without this page, as Control Center's buttons of the same names do. The
+    first replaces the script with one that plays the shown sequence over and
+    over; the second adds one subroutine per sequence, each playing it once,
+    to the end of the script, for the script's own code to call (for example
+    when a button on an input is pressed) or to start with "Start from". Each
+    frame sends only the targets that changed, through shared helper
+    subroutines named after the channels they set (`set_ch_1` sets channel 1;
+    `web/sequence-script.js` describes the layout); playing a
+    sequence on the page and from a script send the same targets. Speed and
+    acceleration come from the channel settings. Upload the script, and tick
+    "Run the script when the Maestro starts up" to play without a computer.
 
   Settings files: **Export settings file** saves the Maestro's settings in
   Control Center's XML format. **Import settings file** shows every setting
@@ -126,7 +140,8 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
   against Pololu's, the script upload against a fake Micro, the Mini Maestros'
   settings, status, PWM and Mini 24 pull-ups against a fake Mini (the fakes
   are in `tests/fake-maestro.mjs`), the docs' command table, build info,
-  script files, the samples, and the stack column: its whole output for
+  script files, the samples, scripts made from sequences, and the stack
+  column: its whole output for
   every sample, Pololu's examples and the scripts in
   `tests/stack-snapshots/scripts/` is saved in `tests/stack-snapshots/expected/`
   and compared line by line. When the column changes on purpose, run
@@ -207,13 +222,15 @@ What the app can't do, and why.
   - The Maestro stores only compiled bytecode and has no USB request to read
     it back, so the app can't show the script on the board. It compares the
     board's SCRIPT_CRC with the editor's script to say whether they match.
-- **Sequences run only from the computer.** The Maestro doesn't know about
-  sequences: Control Center keeps them on the PC and plays them by sending
-  targets over USB, and so does this page. Playback stops if the page is
-  closed or reloaded, the Maestro is disconnected or unplugged, or the
-  computer sleeps, and the Maestro won't play a sequence at power-up. To run
-  on the Maestro by itself, a sequence has to be turned into a script; the
-  app can't do that yet.
+- **Sequences play from the computer unless copied to a script.** The
+  Maestro doesn't know about sequences: Control Center keeps them on the PC
+  and plays them by sending targets over USB, and so does this page. Playback
+  stops if the page is closed or reloaded, the Maestro is disconnected or
+  unplugged, or the computer sleeps, and the Maestro won't play a sequence at
+  power-up. To run on the Maestro by itself, copy it to a script (**Copy
+  sequence to script** or **Copy all sequences to script**) and upload that.
+  The scripts these make compile and pass the stack analysis in the tests,
+  but haven't yet been run on a board.
 - **Scripts, sequences and channel names live in this browser, per board.**
   The Maestro can't store them, so the app keeps them in the browser's local
   storage, separately for each Maestro by serial number: connecting another
@@ -357,7 +374,9 @@ GitHub. A copy run from `web/` has no `version.txt` and shows **local build**.
   and can't be turned off. Either show the column some other way (below the
   editor, or over it on demand), or keep its checkbox and let it turn the
   warnings off too.
-- Turn a sequence into a script, so it can run on the Maestro by itself.
+- Frames as tab-separated text: copy a sequence's frames to the clipboard and
+  paste them back, as Control Center does, so frames can be edited in a
+  spreadsheet and moved between sequences.
 - Mini Maestros: try a Mini 12 and a Mini 24.
 - Publish automatically on merge to main (a GitHub Actions workflow), instead
   of running `tools/publish-pages.sh` by hand.
