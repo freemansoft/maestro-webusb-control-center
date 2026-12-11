@@ -168,6 +168,24 @@ test("after a save, servos that were on get their targets back, held to the new 
   assert.equal(device.targets[4], 0);
 });
 
+test("when the script runs at startup, a save sends no targets back: reinitializing starts the script, which sets its own", async () => {
+  const { device, maestro } = await micro();
+  device.targets[0] = 6000;
+  device.log.length = 0;
+  await maestro.saveScriptRunsAtStartup(true);
+  assert.deepEqual(targetsSent(device), []);
+  assert.equal(maestro.settings.scriptDone, false);
+  device.targets[0] = 6000;
+  await maestro.saveDeviceSettings({ ...maestro.settings.device, deviceNumber: 20 });
+  assert.deepEqual(targetsSent(device), []);
+  assert.equal(device.targets[0], 0);
+  // Turned off again, the script doesn't start, so targets are sent back as usual.
+  device.targets[0] = 6000;
+  await maestro.saveScriptRunsAtStartup(false);
+  assert.deepEqual(targetsSent(device), [[0, 6000]]);
+  assert.equal((await maestro.readSettings()).scriptDone, true);
+});
+
 test("saveAll writes device settings, every block and the modes, and sends targets back unless the mode changed", async () => {
   const { device, maestro } = await micro();
   const s = maestro.settings;

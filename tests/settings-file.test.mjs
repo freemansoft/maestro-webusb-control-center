@@ -1,12 +1,12 @@
 // Checks the parts of web/settings-file.js and web/sequence-file.js that run without a browser:
 // writing settings and sequences files, converting a file's settings to what a Maestro stores,
-// and fitting sequences to a Maestro. Reading files needs the browser's DOMParser, which Node
+// fitting sequences to a Maestro, and frames as Control Center's tab-separated text. Reading files needs the browser's DOMParser, which Node
 // doesn't have, so parseSettingsFile and parseSequencesFile aren't tested here.
 // Run from the repository root with:  node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { serializeSettingsFile, settingsFromMaestro, settingsToMaestro } from "../web/settings-file.js";
-import { serializeSequencesFile, fitToChannels, uniqueName, escapeXml } from "../web/sequence-file.js";
+import { serializeSequencesFile, fitToChannels, uniqueName, escapeXml, framesToText, framesFromText } from "../web/sequence-file.js";
 import { modelFor } from "../web/models/index.js";
 import { fakeMicro, connect } from "./fake-maestro.mjs";
 
@@ -140,4 +140,41 @@ test("uniqueName numbers a taken name", () => {
   assert.equal(uniqueName("Wave", ["Nod"]), "Wave");
   assert.equal(uniqueName("Wave", ["Wave"]), "Wave (2)");
   assert.equal(uniqueName("Wave", ["Wave", "Wave (2)"]), "Wave (3)");
+});
+
+test("frames copy as Control Center's tab-separated text: name, duration, targets, one line each", () => {
+  const frames = [
+    { name: "Up", duration: 500, targets: [6000, 0, 8000] },
+    { name: "Tab\there\r\nand a break", duration: 0, targets: [4000, 7000, 0] },
+  ];
+  const text = framesToText(frames);
+  assert.equal(text, "Up\t500\t6000\t0\t8000\r\nTab here and a break\t0\t4000\t7000\t0\r\n");
+  assert.deepEqual(framesFromText(text), [frames[0], { ...frames[1], name: "Tab here and a break" }]);
+  assert.equal(framesToText([]), "");
+});
+
+test("pasted frames are read as Control Center reads them, with a warning for each fix", () => {
+  const warnings = [];
+  const text = [
+    "Up\t500\t6000\t0",
+    "",                                  // blank: skipped quietly
+    '"Say ""hi"""\tsoon\t6000\t-1\t\t',  // quoted by a spreadsheet; bad duration and target; empty cells
+    "just a name\t100",                 // no targets: skipped
+    "\t20\t1\t2",                       // no name
+    `${"x".repeat(90)}\t65536\t65535`,
+  ].join("\n");
+  assert.deepEqual(framesFromText(text, warnings), [
+    { name: "Up", duration: 500, targets: [6000, 0] },
+    { name: 'Say "hi"', duration: 500, targets: [6000, 0] },
+    { name: "Frame 3", duration: 20, targets: [1, 2] },
+    { name: "x".repeat(80), duration: 500, targets: [65535] },
+  ]);
+  assert.deepEqual(warnings, [
+    '"Say "hi"": duration "soon" isn\'t a whole number from 0 to 65535; using 500 ms.',
+    '"Say "hi"": a target wasn\'t a whole number from 0 to 65535 (quarter-µs) and was read as 0.',
+    "Line 4 doesn't have a name, a duration and targets, separated by tabs, so it was skipped.",
+    "Line 6: the name is cut to 80 characters.",
+    `"${"x".repeat(80)}": duration "65536" isn't a whole number from 0 to 65535; using 500 ms.`,
+  ]);
+  assert.deepEqual(framesFromText("no tabs at all\r\n"), []);
 });
