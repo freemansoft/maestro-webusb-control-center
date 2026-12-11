@@ -19,7 +19,8 @@ step, continue, starting at a subroutine with a number on the stack, and run at 
 the Mini Maestro 18 test board, scripts uploaded (table at block 512), started and ran: a
 blinking LED, `pwm` dimming an LED, `peek` and `poke` (results in the command reference),
 and `serial_send_byte` (set-target commands sent out of TX and wired back to RX were
-carried out). Stepping, subroutines and run at startup haven't been tried on a Mini.
+carried out), and nested subroutine calls (the stack and call stack read back as expected).
+Stepping, starting at a subroutine and run at startup haven't been tried on a Mini.
 
 Language reference: [6 The Maestro Scripting Language](https://www.pololu.com/docs/0J40/6),
 in particular [6.b Command Reference](https://www.pololu.com/docs/0J40/6.b),

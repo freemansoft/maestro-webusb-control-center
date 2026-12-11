@@ -66,19 +66,29 @@ test("modes are written two bits per channel, and Servo Multiplied keeps its tar
   const device = fakeMini();
   const maestro = connect(device);
   await maestro.readSettings();
+  // REINITIALIZE turns targets off (the fake does too); the save sends back the servo's
+  // target, and leaves off the channel whose mode changed.
   device.targets[2] = 6000;
+  device.targets[13] = 7000;
   await maestro.saveMode(13, "Input");
   // Channel 13 is the second channel of CHANNEL_MODES_12_15 (parameter 15): Input = 3.
   assert.equal(device.param(15), 3 << 2);
+  assert.equal(device.targets[2], 6000);
+  assert.equal(device.targets[13], 0);
   await maestro.readSettings();
   await maestro.saveMode(1, "Servo Multiplied");
   assert.equal(device.param(12), 1 << 2);
   const s = await maestro.readSettings();
   assert.equal(s.channels[1].mode, "Servo Multiplied");
   assert.equal(s.channels[13].mode, "Input");
-  // REINITIALIZE clears targets on a real board; the fake doesn't, but the resend must still
-  // go to channel 2 (a servo that was on) and not to the Input.
-  assert.equal(device.targets[2], 6000);
+  // A Servo Multiplied channel is a servo: a later save sends its target back. An Input's
+  // reading is never sent as a target.
+  device.targets[1] = 5000;
+  device.targets[13] = 512;
+  await maestro.saveDeviceSettings(s.device);
+  assert.equal(device.targets[1], 5000);
+  assert.equal(device.targets[13], 0);
+  assert.ok(!device.log.some(([r, , ch]) => r === 0x85 && ch === 13), "nothing sent to the Input");
   // After REINITIALIZE the variables are read once to clear stale performance flags.
   const i = device.requests.lastIndexOf(0x90);
   assert.equal(device.requests[i + 1], 0x83);

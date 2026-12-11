@@ -41,7 +41,11 @@ test("a full-size script gets no QUIT", async () => {
   assert.equal(compiled.bytecode.length, 1024);
   await maestro.uploadScript(compiled);
   assert.deepEqual([...device.flash.slice(0, 1024)], [...compiled.bytecode]);
-  assert.equal(device.log.filter(([r, , i]) => r === 0xa1 && i < 64).length, 64);
+  // A QUIT would need a 65th code block, at index 64: where the subroutine table starts, so
+  // the table written first would be overwritten. Only the table's 16 blocks go there.
+  const writes = device.log.filter(([r]) => r === 0xa1).map(([, , i]) => i);
+  assert.deepEqual(writes, [...Array.from({ length: 16 }, (_, i) => 64 + i), ...Array.from({ length: 64 }, (_, i) => i)]);
+  assert.ok(device.flash.slice(1024, 1024 + 256).every((b) => b === 0xff), "the (empty) table is intact");
 });
 
 test("upload refuses scripts that don't fit, before erasing anything", async () => {
