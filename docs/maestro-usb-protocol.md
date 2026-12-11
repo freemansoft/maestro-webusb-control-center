@@ -71,7 +71,7 @@ Sizes are not reported by the device; the caller must know them.
 | 0 | INITIALIZED | 1 | 0 on the Micro and Mini 18 test boards (measured). Writing `0xFF` then reinitializing restores defaults (SDK) |
 | 1 | SERVOS_AVAILABLE | 1 | Micro. 6 (measured) |
 | 2 | SERVO_PERIOD | 1 | Micro. Period µs = value × 256 × servos ÷ 12 (SDK `periodToMicroseconds`); 156 → 19,968 µs (measured) |
-| 3 | SERIAL_MODE | 1 | 0 USB Dual Port, 1 USB Chained, 2 UART detect baud, 3 UART fixed baud. 0 on the Micro test board, 2 (the factory default) on the Mini 18 (measured). In mode 2 no servo pulses are sent until a 0xAA byte arrives on RX; see below. Modes explained in the [user's guide, section 5.a](https://www.pololu.com/docs/0j40/all#5.a) |
+| 3 | SERIAL_MODE | 1 | 0 USB Dual Port, 1 USB Chained, 2 UART detect baud, 3 UART fixed baud. 0 on the Micro test board; the Mini 18 came with 2 (the factory default, measured) and has since been set to 0 so its servos get pulses. In mode 2 no servo pulses are sent until a 0xAA byte arrives on RX; see below. Modes explained in the [user's guide, section 5.a](https://www.pololu.com/docs/0j40/all#5.a) |
 | 4 | SERIAL_FIXED_BAUD_RATE | 2 | SPBRG: bps = 12,000,000 ÷ (value + 1); 0 = autodetect. 1249 = 9600 (measured) |
 | 6 | SERIAL_TIMEOUT | 2 | 10 ms units; 0 = off. 0 (measured) |
 | 8 | SERIAL_ENABLE_CRC | 1 | (SDK) |

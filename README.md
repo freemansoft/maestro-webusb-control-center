@@ -137,11 +137,20 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
 - `samples/`: sample scripts for the Script tab, one plain-text file each;
   `samples/mini/` has the ones that need a Mini Maestro.
 - `tests/`: `node --test` from the repository root runs them: the compiler
-  against Pololu's, the script upload against a fake Micro, the Mini Maestros'
-  settings, status, PWM and Mini 24 pull-ups against a fake Mini (the fakes
-  are in `tests/fake-maestro.mjs`), the docs' command table, build info,
-  script files, the samples, scripts made from sequences, and the stack
-  column: its whole output for
+  against Pololu's, the script upload against a fake Micro and a fake Mini,
+  saving settings against a fake Micro (each save's parameter writes, the
+  Micro's mode bits and status layout, the targets sent back after a save,
+  the unit encodings and the failure paths), the Mini Maestros' settings,
+  status, PWM and Mini 24 pull-ups against a fake Mini (the fakes, which turn
+  targets off on reinitialize as a board does, are in
+  `tests/fake-maestro.mjs`), writing settings and sequences files and
+  converting a file's settings to what a Maestro stores (reading files needs
+  the browser's XML parser, so it isn't tested), sequence playback, replays of
+  every transfer captured from a real Mini 18 (`tests/fixtures/mini18-capture.json`:
+  settings and status read, a script uploaded and run, its stacks and a
+  moving servo read back), the docs' command table, build info, script
+  files, the samples, scripts made from sequences, and the stack column: its
+  whole output for
   every sample, Pololu's examples and the scripts in
   `tests/stack-snapshots/scripts/` is saved in `tests/stack-snapshots/expected/`
   and compared line by line. When the column changes on purpose, run
@@ -210,8 +219,10 @@ What the app can't do, and why.
     `poke` (`5 7 0 poke` leaves just 7: POKE puts nothing back on the stack,
     although Pololu's table says −2, +1), and `serial_send_byte` (a script
     sent set-target commands out of TX, wired back to RX, and the board
-    carried them out: `samples/mini/07-serial-loopback.txt`). Stepping,
-    subroutines and run at startup haven't been tried on a Mini.
+    carried them out: `samples/mini/07-serial-loopback.txt`), and nested
+    subroutine calls, whose stack and call stack read back as expected
+    (`tests/fixtures/mini18-capture.json`). Stepping, starting at a
+    subroutine and run at startup haven't been tried on a Mini.
   - Pololu's compiler (Bytecode.dll in the SDK) is closed source and the
     bytecode isn't published; running the DLL on test scripts mapped the
     encoding

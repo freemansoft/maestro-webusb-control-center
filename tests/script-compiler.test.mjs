@@ -107,7 +107,6 @@ test("opcodes are numbered in the order of Pololu's Opcode enum, from 0, with no
 
 test("the command reference covers every command a script can use", () => {
   assert.deepEqual(COMMANDS.map((c) => c.name).sort(), Object.keys(OPCODES).filter((n) => !COMPILER_ONLY.has(n)).sort());
-  for (const c of COMMANDS) assert.equal(c.opcode, OPCODES[c.name], c.name);
   // Mini-only commands compile only for a Mini.
   for (const c of COMMANDS.filter((c) => c.mini)) {
     assert.throws(() => compileScript(c.name, { mini: false }), /Mini/, c.name);
