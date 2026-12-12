@@ -208,7 +208,7 @@ pin, and its yellow LED blinks slowly meanwhile (user's guide 1.c). Measured on
 the Mini 18 at factory settings: a Servo channel's target was accepted and
 reported back (position = target, no errors), but the pin stayed low, even with a
 3 ms period and a 2000 µs target; the same pin as an Output went high and low.
-Changing the serial mode to USB Dual Port fixes it. The page warns on the Status,
+Changing the serial mode to USB Dual Port fixes it. The page warns on the Control,
 Sequences and Settings tabs while the stored mode is 2.
 
 ## Status on the Mini

@@ -7,17 +7,20 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
 ## Status
 
 - `web/` is the web app, plain HTML and JavaScript modules with no build step:
-  - `index.html` and `style.css`: the page, with four tabs: **Status**
-    (sliders, output buttons, a Mini's PWM output, live status and the log), **Sequences**,
-    **Script** (the script editor, upload and run) and **Settings** (device,
-    channels and settings files);
+  - `index.html` and `style.css`: the page, with four tabs: **Control**
+    (sliders, output buttons, input readings and a Mini's PWM output, each
+    channel with its live position or state), **Sequences**, **Script** (the
+    script editor, upload and run) and **Settings** (device, channels and
+    settings files, stored on the Maestro). The status bar under the title
+    shows the latest message and, on every tab, whether the script is running
+    and the Maestro's errors; the log is folded under every tab;
   - `app.js`: connecting, the shared status poll, saving and redrawing;
     `tabs.js`: the tabs. Panels don't import each other: what one needs
-    from another (stopping playback, putting a script in the editor, the
-    PWM channel's state) is passed to every panel in `ctx` by `app.js`;
-  - `device-panel.js`, `channels-panel.js`, `controls-panel.js`,
-    `status-panel.js`: the device settings, the stored channel settings, the
-    servo sliders, output buttons and PWM output, and the live status;
+    from another (stopping playback, putting a script in the editor) is
+    passed to every panel in `ctx` by `app.js`; `device-status.js`: the
+    script and error line in the status bar;
+  - `device-panel.js`, `channels-panel.js`, `controls-panel.js`: the device
+    settings, the stored channel settings, and the Control tab;
   - `sequences-panel.js`, `sequence-clipboard.js`, `sequence-player.js` and
     `sequence-file.js`: the Sequences tab, its Copy frames and Paste frames,
     playing a sequence from the page, and the sequence data, files and
@@ -89,8 +92,8 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
   Maestros' digital-only inputs (channel 12 and up on the Mini 18 and 24).
   Wiring a button, switch or pot to an input, and why a button needs a
   pull-up resistor: [docs/wiring-inputs.md](docs/wiring-inputs.md). On
-  a Mini, the Status tab also shows performance flags. While the serial mode
-  is "UART, detect baud rate", the Status, Sequences and Settings tabs warn
+  a Mini, the status bar also shows performance flags. While the serial mode
+  is "UART, detect baud rate", the Control, Sequences and Settings tabs warn
   that the Maestro sends no servo pulses until it receives 0xAA on RX.
 
   Sequences work as in Control Center, and the page plays them, not the
@@ -101,14 +104,14 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
   below min becomes min and one above max becomes max, whether it is typed,
   loaded from a file, or was saved before the limits changed (each change is
   logged). 0 is kept, because it means off.
-  - **Add current as frame** records the Maestro's current targets, set with the Status
+  - **Add current as frame** records the Maestro's current targets, set with the Control
     tab's sliders and output buttons; each frame's targets and duration can
-    also be edited in place, and **Go** sends one frame now.
+    also be edited in place, and its play button sends that one frame now.
   - **Play** sends each frame's targets, then waits its duration, once or in a
     loop. Waits are timed in a worker, which Chrome doesn't slow down the way
     it slows timers on a page in a background tab, so playback should keep
     time while another tab is in front. The Sequences tab shows **playing**
-    while a sequence runs, and the Status tab's sliders follow it.
+    while a sequence runs, and the Control tab's sliders follow it.
   - **Save sequences to file** and **Load sequences from file** use the
     `<Sequences>` element of a Control Center settings file, inside a
     `<MaestroSequences>` root so Control Center can't mistake it for a
@@ -206,7 +209,7 @@ What the app can't do, and why.
   Mini Maestro 18; the 12 and 24 use the same code but haven't been tried, and
   the Settings tab says so when one is connected. The Mini 24's pull-up
   setting hasn't been tried on any board.
-  The Status tab's PWM control works on the Mini 18 (an LED on channel 12
+  The Control tab's PWM control works on the Mini 18 (an LED on channel 12
   dims with the duty). The Maestro can't report its PWM setting, so the
   control always starts off.
 - **Scripts are tested fully on the Micro Maestro 6, and partly on the Mini

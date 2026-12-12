@@ -91,7 +91,7 @@ export function render({ settings }) {
     "sleeps, and the Maestro won't play a sequence when it starts up. To run a sequence on the Maestro " +
     "by itself, copy it to a script (below) and upload that.</div></details>" +
     help("How to make a sequence",
-      '<p class="note">Set the servos and outputs with the sliders and buttons on the <b>Status</b> tab, then ' +
+      '<p class="note">Set the servos and outputs with the sliders and buttons on the <b>Control</b> tab, then ' +
       "click <b>Add current as frame</b>: it adds the Maestro's current targets as a new frame at the end. " +
       "Repeat for each position, and set each frame's <b>Duration</b>: how long to wait after sending it.</p>" +
       '<p class="note">In a frame, a servo\'s value is its position in µs, between the channel\'s stored min ' +

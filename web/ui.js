@@ -38,7 +38,7 @@ export function wireNumberBox(el, { fit, what, onSet = () => {} }) {
   };
 }
 
-// Append to the log on the Status tab.
+// Append to the log, folded under every tab.
 export function log(msg) {
   const el = $("log");
   el.textContent += msg + "\n";
@@ -58,7 +58,7 @@ export function report(msg, { error = false, ok = false } = {}) {
   el.classList.add("flash");
 }
 
-// The warning shown on the Status, Sequences and Settings tabs while the serial mode is
+// The warning shown on the Control, Sequences and Settings tabs while the serial mode is
 // "UART, detect baud rate" (see SERIAL_MODE_DETECT_BAUD in maestro.js), worded to read right on
 // each of them.
 export const DETECT_BAUD_WARNING = '<div class="callout"><b>No servo pulses until the baud rate is detected.</b> ' +

@@ -149,6 +149,14 @@ export const PWM_UNITS_PER_US = 48;
 export const inputVolts = (position) => position * 5 / 1023;
 export const isInputHigh = (position) => position >= 512;
 
+// The error register's bits (user's guide 4.e), as each status read reports them.
+export const ERROR_BITS = [
+  "serial signal error", "serial overrun", "serial buffer full", "serial CRC error", "serial protocol error",
+  "serial timeout", "script stack error", "script call stack error", "script program counter error",
+];
+// The names of the bits set in errors, in bit order.
+export const errorNames = (errors) => ERROR_BITS.filter((_, bit) => errors & (1 << bit));
+
 // Convert servo settings in display units ({min, max, neutral, range, speed, accel}) plus a
 // stored home (HOME_OFF, HOME_IGNORE or a go-to target in quarter-µs) to stored values,
 // or throw if one is out of range.
