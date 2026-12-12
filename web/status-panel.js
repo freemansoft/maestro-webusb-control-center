@@ -1,8 +1,7 @@
 // Live status from the Maestro's status reads: drawn once, then its cells are updated on each poll.
 
-import { inputVolts, isInputHigh } from "./maestro.js";
-import { $, us, table, log } from "./ui.js";
-import { outputLevel, pwmLabel } from "./controls-panel.js";
+import { inputVolts, isInputHigh } from "./maestro-settings.js";
+import { $, us, table, log, outputLevel } from "./ui.js";
 
 // The Position column's widest text, so the column keeps one width as readings change: a
 // digital-only input's on a Mini 18 or 24, otherwise an analog input's.
@@ -24,7 +23,7 @@ const performanceProblems = (model, flags) => model.performanceFlags.filter((_, 
 // An Output's cells: its level and target, or while PWM runs on it, "PWM n%".
 const output = (target, pwm) => pwm ? [`output ${pwm}`, "", "", ""] : [`output ${outputLevel(target)}`, us(target), "", ""];
 
-export function update({ maestro, settings, vars }) {
+export function update({ maestro, settings, vars, pwmLabel }) {
   // A Mini reports each performance flag once, so it is logged as well as shown.
   const problems = vars.performanceFlags === undefined ? null : performanceProblems(maestro.model, vars.performanceFlags);
   if (problems?.length) log(`performance flags: ${problems.join(", ")} (the Maestro couldn't keep up)`);

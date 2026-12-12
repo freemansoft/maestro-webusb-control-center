@@ -1,14 +1,15 @@
 // Checks what web/maestro.js writes when settings are saved, against a fake Micro Maestro 6
 // (fake-maestro.mjs) that keeps parameters byte by byte and turns targets off on REINITIALIZE,
 // as the board does: the Micro's mode bits and status layout, each save's exact parameter
-// writes, the targets sent back afterward, the unit encodings, and the failure paths.
+// writes, the targets sent back afterward, the unit encodings (maestro-settings.js), and the
+// failure paths.
 // Run from the repository root with:  node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   SERVO_FIELDS, HOME_POSITION, HOME_OFF, HOME_IGNORE, MODE_SETTINGS, encodeServoSettings, snapField,
   spbrgToBps, bpsToSpbrg, channelToSdkUnits, channelFromSdkUnits,
-} from "../web/maestro.js";
+} from "../web/maestro-settings.js";
 import { compileScript } from "../web/script-compiler.js";
 import { fakeMicro, fakeMini, connect } from "./fake-maestro.mjs";
 

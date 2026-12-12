@@ -1,6 +1,6 @@
 // Small helpers shared by the page's panels.
 
-import { USER_GUIDE, isDetectBaud } from "./maestro.js";
+import { USER_GUIDE, isDetectBaud, isOutputHigh } from "./maestro-settings.js";
 import { ICONS, glyphs } from "./icons.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -10,10 +10,14 @@ export const esc = (text) => String(text).replace(/[&<>"']/g,
   (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
 // A number in upper-case hex, zero-padded: hex(0xdedc) is "DEDC", hex(5, 2) is "05".
-export { hex } from "./maestro.js";
+export { hex } from "./maestro-settings.js";
 
 // A target or pulse width in quarter-µs, as µs.
 export const us = (q) => (q / 4).toFixed(q % 4 ? 2 : 0) + " µs";
+
+// An Output's level, as low (0) or high (1) rather than off and on: which level is "off"
+// depends on what is wired to the pin.
+export const outputLevel = (target) => isOutputHigh(target) ? "high (1)" : "low (0)";
 
 // A number box: <input type=number> with the range and step of f ({ lo, hi, step }).
 export const numberBox = (id, f, value, label) =>
@@ -94,3 +98,16 @@ export function table(headers, rows, { id = "" } = {}) {
 export const filePick = (id, text, accept) =>
   `<label class="file-pick">${glyphs([ICONS.open])}<span class="label">${text}</span>` +
   `<input type="file" id="${id}" accept="${accept}"></label>`;
+
+// Ask what to do in a box drawn in el, as loading a file or pasting frames does: html says what
+// was found, notes are listed under it, and each choice is a [label, action] button. Cancel is
+// always offered. Clicking a button empties the box, then runs its action (or onCancel).
+export function askChoice(el, html, notes, choices, onCancel = () => {}) {
+  const buttons = [...choices, ["Cancel", onCancel]];
+  el.innerHTML = `<div class="import-preview">${html}` +
+    (notes.length ? "<ul>" + notes.map(n => `<li>${esc(n)}</li>`).join("") + "</ul>" : "") +
+    "<p>" + buttons.map(([label], i) => `<button data-choice="${i}">${label}</button>`).join(" ") + "</p></div>";
+  el.querySelectorAll("button[data-choice]").forEach(b => {
+    b.onclick = () => { el.innerHTML = ""; buttons[+b.dataset.choice][1](); };
+  });
+}

@@ -6,7 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { serializeSettingsFile, settingsFromMaestro, settingsToMaestro } from "../web/settings-file.js";
-import { serializeSequencesFile, fitToChannels, uniqueName, escapeXml, framesToText, framesFromText } from "../web/sequence-file.js";
+import {
+  serializeSequencesFile, fitToChannels, fitToLimits, limitServo, uniqueName, escapeXml, framesToText, framesFromText,
+} from "../web/sequence-file.js";
 import { modelFor } from "../web/models/index.js";
 import { fakeMicro, connect } from "./fake-maestro.mjs";
 
@@ -134,6 +136,25 @@ test("sequences are fitted to the Maestro's channels: missing targets off, extra
     '"Short" has frames with 2 targets; this Maestro has 6 channels, so missing targets are off (0).',
     '"Long" has frames with 8 or 3 targets; this Maestro has 6 channels, so extra targets are dropped and missing targets are off (0).',
   ]);
+});
+
+test("limitServo holds a servo target to the channel's min and max, leaving off and other modes alone", () => {
+  const servo = { ch: 0, mode: "Servo", min: 62, max: 125 };   // 3968–8000
+  assert.equal(limitServo(servo, 3000), 3968);
+  assert.equal(limitServo(servo, 9000), 8000);
+  assert.equal(limitServo(servo, 6000), 6000);
+  assert.equal(limitServo(servo, 0), 0);                        // off
+  assert.equal(limitServo({ ...servo, mode: "Servo Multiplied" }, 9000), 8000);
+  assert.equal(limitServo({ ...servo, mode: "Output" }, 9000), 9000);
+});
+
+test("fitToLimits fixes every frame's servo targets, with a note for each", () => {
+  const channels = [{ ch: 0, mode: "Servo", min: 62, max: 125 }, { ch: 1, mode: "Input", min: 0, max: 16 }];
+  const seqs = [{ name: "Wave", frames: [{ name: "Up", duration: 500, targets: [9000, 1023] },
+    { name: "Down", duration: 500, targets: [6000, 0] }] }];
+  const notes = fitToLimits(seqs, channels);
+  assert.deepEqual(seqs[0].frames.map(f => f.targets), [[8000, 1023], [6000, 0]]);
+  assert.deepEqual(notes, ['"Wave", Up, channel 0: 2250 µs is above the max, so it is now 2000 µs.']);
 });
 
 test("uniqueName numbers a taken name", () => {

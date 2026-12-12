@@ -3,12 +3,8 @@
 // These send live commands only (SET_TARGET, and SET_PWM for the PWM output); they never change
 // stored settings.
 
-import { targetLimits, clamp, isOutputHigh, isServoMode, PWM_PERIODS, PWM_UNITS_PER_US, pwmOnTimeStep } from "./maestro.js";
-import { $, us, table, log, help, failed, detectBaudWarning } from "./ui.js";
-
-// An Output's level, as low (0) or high (1) rather than off and on: which level is "off"
-// depends on what is wired to the pin.
-export const outputLevel = (target) => isOutputHigh(target) ? "high (1)" : "low (0)";
+import { targetLimits, clamp, isServoMode, PWM_PERIODS, PWM_UNITS_PER_US, pwmOnTimeStep } from "./maestro-settings.js";
+import { $, us, table, log, help, failed, detectBaudWarning, outputLevel } from "./ui.js";
 
 let loggedFirstTarget = false;
 function sendTarget(maestro, ch, quarterUs) {

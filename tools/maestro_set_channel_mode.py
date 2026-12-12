@@ -20,7 +20,7 @@ from maestro_usb import BLOCK, CHANNELS, IO_MASK_C, OUTPUT_MASK_C, MicroMaestro,
 
 # The settings Pololu's tools store with each mode (SDK fixSettings), as stored
 # values; servo is Pololu's factory servo settings. Same as MODE_SETTINGS in
-# web/maestro.js.
+# web/maestro-settings.js.
 SETTINGS = {
     "input": {"home": 1, "min": 0, "max": 16, "neutral": 1024, "range": 15, "speed": 0, "accel": 0},
     "output": {"home": 0, "min": 62, "max": 125, "neutral": 6000, "range": 15, "speed": 0, "accel": 0},

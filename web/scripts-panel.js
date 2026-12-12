@@ -12,7 +12,6 @@ import { analyzeStack } from "./stack-analyzer.js";
 import { listing, lineAt } from "./script-listing.js";
 import { COMMANDS, KEYWORD_HELP } from "./script-commands.js";
 import { loadExtras, saveExtras } from "./extras.js";
-import { stopPlayback } from "./sequences-panel.js";
 import { openFile, openDropped, adopt, saveFile, forgetFile, fileName, canSaveInPlace, hasUnsavedChanges } from "./script-file.js";
 import { $, esc, hex, table, report, help, failed } from "./ui.js";
 import { ICONS, iconButton, labeledButton } from "./icons.js";
@@ -153,7 +152,7 @@ export function render({ maestro, settings }) {
 
 export function wire(c) {
   ctx = c;
-  const { maestro, save } = c;
+  const { maestro, save, stopPlayback } = c;
   const box = $("script-source");
   if (maestro.serialNumber !== shownSerial || box.value !== shownText) forgetFile();
   shownSerial = maestro.serialNumber;

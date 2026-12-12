@@ -12,13 +12,17 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     **Script** (the script editor, upload and run) and **Settings** (device,
     channels and settings files);
   - `app.js`: connecting, the shared status poll, saving and redrawing;
-    `tabs.js`: the tabs;
+    `tabs.js`: the tabs. Panels don't import each other: what one needs
+    from another (stopping playback, putting a script in the editor, the
+    PWM channel's state) is passed to every panel in `ctx` by `app.js`;
   - `device-panel.js`, `channels-panel.js`, `controls-panel.js`,
     `status-panel.js`: the device settings, the stored channel settings, the
     servo sliders, output buttons and PWM output, and the live status;
-  - `sequences-panel.js`, `sequence-player.js` and `sequence-file.js`: the
-    Sequences tab, playing a sequence from the page, and the sequence data
-    and files (no page code in the last two);
+  - `sequences-panel.js`, `sequence-clipboard.js`, `sequence-player.js` and
+    `sequence-file.js`: the Sequences tab, its Copy frames and Paste frames,
+    playing a sequence from the page, and the sequence data, files and
+    fitting to a Maestro's channels and limits (no page code in the last
+    two);
   - `file-panel.js` and `settings-file.js`: exporting and importing Pololu
     Maestro Control Center settings files (the page, and the file format with
     no page code); `extras.js` keeps what a file holds that the Maestro doesn't
@@ -35,24 +39,31 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     an experimental static stack analysis: what's on the stack after each
     line, worked out without running the script (no USB or page code);
   - `ui.js`: small helpers the panels share (reporting failures, the
-    detect-baud warning, help folds, tables, downloads, file choosers);
+    detect-baud warning, help folds, tables, downloads, file choosers, the
+    replace-or-add question when loading or pasting);
     `icons.js`: the buttons' SVG icons, icon-only buttons and buttons with
     icons before their text;
   - `build-info.js`: which build is running, from `version.txt`, for the
     status bar;
   - `connection.js`: WebUSB support check, device picker, opening the device,
     noticing an unplug;
-  - `maestro.js`: the Maestro's USB protocol and stored-value encodings, with
-    no page code, including script upload, start, stop, step and restart.
-    Each operation (a save, a status read, slider moves, an upload) runs on
-    its own, never interleaved with another;
+  - `maestro.js`: the Maestro's USB protocol, with no page code, including
+    script upload, start, stop, step and restart. Each operation (a save, a
+    status read, slider moves, an upload) runs on its own, never interleaved
+    with another;
+  - `maestro-settings.js`: what the stored settings mean and the units
+    people edit them in (servo fields, mode settings, target limits, PWM and
+    input units, serial modes), with no USB or page code, for the panels and
+    the settings and sequence files;
   - `models/`: one file per Maestro model with everything that differs
     between them (channels, modes and how they're stored, timing, script
     limits, how status is read, the PWM channel, which inputs are analog, and
     settings only one model has, such as the Mini 24's pull-ups);
-    `models/index.js` finds the model by USB product ID, and
+    `models/index.js` finds the model by USB product ID,
     `models/servo-status.js` decodes the per-channel status record every
-    model shares.
+    model shares, and `models/script-limits.js` holds the script language's
+    limits on the Micro and the Minis, for the models, the compiler and the
+    stack analyzer.
 
   It connects to a Maestro and shows its stored settings and live channel
   status. It writes only when you ask:
@@ -300,21 +311,21 @@ picker, so use Chrome.
 Start a local web server from the repository root:
 
 ```bash
-python3 -m http.server 8770 --bind 127.0.0.1 --directory web
+python3 tools/serve.py
 ```
 
-From any other folder, give the full path to `web/` instead, for example:
-
-```bash
-python3 -m http.server 8770 --bind 127.0.0.1 --directory ~/path/to/maestro-webusb-control-center/web
-```
+It serves `web/` on port 8770 (`--port` picks another), works from any folder
+(`python3 ~/path/to/maestro-webusb-control-center/tools/serve.py`), and tells
+the browser to check every file for changes, so a plain reload always gets the
+current code. `python3 -m http.server 8770 --bind 127.0.0.1 --directory web`
+also works, but then Chrome may keep old copies of some modules after files in
+`web/` change: reload with Cmd+Shift+R (Ctrl+Shift+R on Windows and Linux), or
+a mix of old and new modules can stop the page loading and Connect does nothing.
 
 Open http://localhost:8770/, click **Connect to Maestro**, and pick the
 Maestro in Chrome's device picker. The page loads JavaScript modules, so it has to be
 served over http(s); opening `index.html` as a file doesn't work.
 
-- After changing files in `web/`, reload with Cmd+Shift+R (Ctrl+Shift+R on
-  Windows and Linux) so Chrome doesn't use cached modules.
 - Stop the server with Ctrl+C in its terminal. A page that is already open
   keeps working with what it has loaded, but can't load anything new until
   the server is started again.

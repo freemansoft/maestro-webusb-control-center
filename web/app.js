@@ -8,7 +8,8 @@
 //              file-panel.js       settings file export and import
 //              channels-panel.js   stored channel settings, with Save
 // A panel has render(ctx) → HTML, wire(ctx), and optionally update(ctx) after each poll,
-// where ctx is {maestro, settings, vars, save}.
+// where ctx is {maestro, settings, vars, save} plus LINKS. Panels never import each other:
+// what one needs from another comes through ctx, so each can change on its own.
 
 import { webUsbProblem, chooseMaestro, watchUnplug } from "./connection.js";
 import { $, esc, log, report, failed } from "./ui.js";
@@ -37,7 +38,15 @@ let session = null;   // {maestro, settings, stopWatching} while connected
 
 // ---- Drawing ----
 
-const context = (vars) => ({ maestro: session.maestro, settings: session.settings, vars, save });
+// What one panel offers the others.
+const LINKS = {
+  stopPlayback: sequencesPanel.stopPlayback,   // before the Script tab starts or uploads a script
+  editorScript: scriptsPanel.editorScript,     // for Copy all sequences to script
+  putScript: scriptsPanel.putScript,           // for Copy sequence to script
+  pwmLabel: controlsPanel.pwmLabel,            // for the live status of the PWM channel
+};
+
+const context = (vars) => ({ maestro: session.maestro, settings: session.settings, vars, save, ...LINKS });
 
 // Read everything from the board, then draw and wire all panels. Reading comes first, so a
 // failed read never leaves half-wired controls. drafts: unsaved row edits to put back.

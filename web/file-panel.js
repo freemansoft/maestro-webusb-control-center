@@ -2,7 +2,7 @@
 // Importing shows what would change and writes nothing until you click Apply.
 
 import { parseSettingsFile, serializeSettingsFile, settingsFromMaestro, settingsToMaestro } from "./settings-file.js";
-import { SERIAL_MODES } from "./maestro.js";
+import { SERIAL_MODES } from "./maestro-settings.js";
 import { loadExtras, saveExtras } from "./extras.js";
 import { $, esc, table, report, download, help, failed, filePick } from "./ui.js";
 

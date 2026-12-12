@@ -7,25 +7,24 @@
 // Sequences are kept in this browser per Maestro serial number (extras.js), the same place an
 // imported settings file's sequences go, so settings file exports include them.
 
-import { targetLimits, clamp, isOutputHigh, isServoMode } from "./maestro.js";
-import { $, esc, table, log, report, download, help, failed, detectBaudWarning, wireNumberBox, filePick } from "./ui.js";
+import { targetLimits, clamp, isOutputHigh, isServoMode } from "./maestro-settings.js";
+import { $, esc, table, log, report, download, help, failed, detectBaudWarning, wireNumberBox, filePick, askChoice } from "./ui.js";
 import { ICONS, iconButton, labeledButton } from "./icons.js";
 import { loadExtras, saveExtras } from "./extras.js";
 import { SequencePlayer } from "./sequence-player.js";
 import { loopedScript, sequenceSubroutines, sentTarget } from "./sequence-script.js";
-import { editorScript, putScript } from "./scripts-panel.js";
+import { wireFrameClipboard } from "./sequence-clipboard.js";
 import {
-  parseSequencesFile, serializeSequencesFile, fitToChannels, uniqueName, MAX_DURATION, DEFAULT_DURATION,
-  framesToText, framesFromText,
+  parseSequencesFile, serializeSequencesFile, fitToChannels, fitToLimits, limitServo, uniqueName,
+  MAX_DURATION, DEFAULT_DURATION,
 } from "./sequence-file.js";
 
-let ctx = null;          // {maestro, settings}
+let ctx = null;          // the page's ctx (app.js)
 let vars = null;         // the latest status read, for "Add current as frame"
 let sequences = [];      // this Maestro's sequences
 let selected = 0;        // index of the sequence shown
 let playingFrame = -1;   // index of the frame being played, or -1
 let loop = false;        // the Loop box, kept across redraws
-let pendingLoad = null;  // a loaded file waiting for Replace or Add: {file, sequences, notes}
 
 // ---- Storing ----
 
@@ -51,28 +50,6 @@ function sendFrame(targets) {
 // The Maestro's current targets, one per channel (0 for Input channels), with servo values
 // kept inside their limits.
 const currentTargets = () => ctx.settings.channels.map(c => c.mode === "Input" ? 0 : limitServo(c, vars.channels[c.ch].target));
-
-// A servo target kept inside the channel's stored min and max: below min becomes min, above
-// max becomes max. 0 is left alone: it means off. Other modes are left alone.
-function limitServo(c, target) {
-  if (!isServoMode(c.mode) || target === 0) return target;
-  const [lo, hi] = targetLimits(c);
-  return clamp(target, lo, hi);
-}
-
-// Apply limitServo to every frame of these sequences, adding a note for each value changed.
-// Frames can be outside the limits when they come from a file, or were saved before a
-// servo's min or max was changed.
-function fitToLimits(list, notes = []) {
-  for (const s of list) for (const f of s.frames) for (const c of ctx.settings.channels) {
-    const t = f.targets[c.ch], v = limitServo(c, t);
-    if (v === t) continue;
-    notes.push(`"${s.name}", ${f.name}, channel ${c.ch}: ${t / 4} µs is ${v > t ? "below the min" : "above the max"}, ` +
-      `so it is now ${v / 4} µs.`);
-    f.targets[c.ch] = v;
-  }
-  return notes;
-}
 
 const player = new SequencePlayer({
   send: sendFrame,
@@ -120,7 +97,7 @@ export function render({ settings }) {
       '<p class="note">In a frame, a servo\'s value is its position in µs, between the channel\'s stored min ' +
       "and max (shown in the column heading), or 0 for off. A value outside that range is set to the nearest " +
       "limit. An output is low (0) or high (1). Input channels are not sent.</p>" +
-      '<p class="note"><b>Go</b> sends one frame now; <b>Use current</b> replaces a frame\'s targets with the ' +
+      '<p class="note">A frame\'s <b>play</b> button (the triangle) sends that one frame now; <b>Use current</b> replaces a frame\'s targets with the ' +
       "Maestro's current ones; the arrows reorder frames. <b>Play</b> sends each frame in turn, once or in a " +
       "loop, and <b>Stop</b> leaves each channel at its last target.</p>" +
       '<p class="note"><b>Copy frames</b> puts this sequence\'s frames on the clipboard as Control Center does: ' +
@@ -147,7 +124,7 @@ export function wire(c) {
   vars = c.vars;
   sequences = fitToChannels(structuredClone(loadExtras(serial()).sequences ?? []), c.settings.channels.length);
   selected = clamp(selected, 0, Math.max(0, sequences.length - 1));
-  const notes = fitToLimits(sequences);
+  const notes = fitToLimits(sequences, c.settings.channels);
   if (notes.length) {
     store();
     for (const n of notes) log(n);
@@ -218,7 +195,7 @@ function draw() {
           `<input type="text" id="seq-fname${i}" value="${esc(f.name)}" aria-label="Frame ${i + 1} name">`,
           `<input type="number" id="seq-dur${i}" min="0" max="${MAX_DURATION}" step="1" value="${f.duration}" aria-label="Frame ${i + 1} duration (ms)">`,
           ...channels.map(c => targetCell(c, f, i)),
-          `<button class="small" id="seq-go${i}" title="Send this frame's targets now">Go</button> ` +
+          iconButton(`seq-go${i}`, `Send frame ${i + 1}'s targets now`, ICONS.run, { cls: "small icon", size: 14 }) + " " +
           `<button class="small" id="seq-cur${i}" title="Replace this frame's targets with the Maestro's current targets">Use current</button> ` +
           `<button class="small" id="seq-up${i}" aria-label="Move frame ${i + 1} up"${i ? "" : " disabled"}>↑</button> ` +
           `<button class="small" id="seq-down${i}" aria-label="Move frame ${i + 1} down"${i < seq.frames.length - 1 ? "" : " disabled"}>↓</button> ` +
@@ -286,7 +263,7 @@ function wireControls() {
     changed();
   };
 
-  wireCopyAndPaste(seq);
+  wireFrameClipboard(seq, ctx.settings.channels, changed);
 
   $("seq-loop").onchange = (e) => { loop = e.target.checked; };
   $("seq-play").onclick = () => {
@@ -340,94 +317,6 @@ function wireControls() {
   else $("seq-stop").disabled = true;
 }
 
-// ---- Frames on the clipboard ----
-
-// Copy puts every frame of the sequence on the clipboard as Control Center does: one line per
-// frame, its name, duration and targets in quarter-µs, separated by tabs. Paste reads that
-// text back. Where the page isn't allowed to use the clipboard, each shows a box instead: the
-// text selected, to copy, or an empty box to paste into.
-function wireCopyAndPaste(seq) {
-  $("seq-copy-frames").onclick = async () => {
-    const text = framesToText(seq.frames);
-    const copied = `${seq.frames.length} frame(s) of "${seq.name}" as tab-separated text: one line per frame, ` +
-      "its name, duration (ms) and each channel's target in quarter-µs (6000 = 1500 µs).";
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      return showCopyBox(text, copied);
-    }
-    $("seq-paste").innerHTML = "";
-    report(`Copied ${copied}`, { ok: true });
-  };
-  $("seq-paste-frames").onclick = async () => {
-    let text;
-    try {
-      text = await navigator.clipboard.readText();
-    } catch {
-      return showPasteBox(seq);
-    }
-    pasteFrames(seq, text);
-  };
-}
-
-// The copied text, selected in a box, for when the page can't write the clipboard itself.
-function showCopyBox(text, what) {
-  $("seq-paste").innerHTML = '<div class="import-preview"><p>This page isn\'t allowed to use the clipboard. ' +
-    "The frames are selected in this box: copy them with Ctrl+C or ⌘C.</p>" +
-    `<textarea id="seq-copy-box" rows="4" readonly aria-label="Frames to copy">${esc(text)}</textarea>` +
-    '<p><button id="seq-paste-cancel">Done</button></p></div>';
-  const box = $("seq-copy-box");
-  box.focus();
-  box.select();
-  box.oncopy = () => report(`Copied ${what}`, { ok: true });
-  $("seq-paste-cancel").onclick = () => { $("seq-paste").innerHTML = ""; };
-}
-
-// A box to paste frames into, for when the page can't read the clipboard itself.
-function showPasteBox(seq) {
-  $("seq-paste").innerHTML = '<div class="import-preview"><p>This page isn\'t allowed to read the clipboard. ' +
-    "Paste the frames into this box (Ctrl+V or ⌘V):</p>" +
-    '<textarea id="seq-paste-box" rows="3" aria-label="Paste frames here"></textarea>' +
-    '<p><button id="seq-paste-cancel">Cancel</button></p></div>';
-  const box = $("seq-paste-box");
-  box.focus();
-  box.onpaste = (e) => { e.preventDefault(); pasteFrames(seq, e.clipboardData.getData("text/plain")); };
-  $("seq-paste-cancel").onclick = () => { $("seq-paste").innerHTML = ""; };
-}
-
-// Frames from tab-separated text, fitted to this Maestro's channels and each servo's limits.
-// With frames already in the sequence, the person chooses to replace them or add these after.
-function pasteFrames(seq, text) {
-  const notes = [];
-  const frames = framesFromText(text, notes);
-  if (!frames.length) {
-    $("seq-paste").innerHTML = "";
-    return report("The clipboard holds no frames. Frames are lines of a name, a duration and targets, " +
-      "separated by tabs, as Copy frames and Control Center copy them.", { error: true });
-  }
-  const pasted = [{ name: seq.name, frames }];
-  fitToChannels(pasted, ctx.settings.channels.length, notes);
-  fitToLimits(pasted, notes);
-  const finish = (how) => {
-    if (how === "replace") seq.frames = frames;
-    else for (const f of frames) seq.frames.push({ ...f, name: uniqueName(f.name, seq.frames.map(x => x.name)) });
-    store();
-    draw();
-    for (const n of notes) log(`Pasted frames: ${n}`);
-    report((how === "replace" ? `Replaced the frames of "${seq.name}" with ${frames.length} pasted frame(s).`
-      : `Added ${frames.length} pasted frame(s) to "${seq.name}".`) + (notes.length ? " See the log for notes." : ""), { ok: true });
-  };
-  if (!seq.frames.length) return finish("add");
-  $("seq-paste").innerHTML = '<div class="import-preview">' +
-    `<p>The clipboard has ${frames.length} frame(s): ${frames.map(f => `"${esc(f.name)}"`).join(", ")}.</p>` +
-    (notes.length ? "<ul>" + notes.map(n => `<li>${esc(n)}</li>`).join("") + "</ul>" : "") +
-    `<p><button id="seq-paste-replace">Replace the ${seq.frames.length} frame(s) here</button> ` +
-    '<button id="seq-paste-add">Add them at the end</button> <button id="seq-paste-cancel">Cancel</button></p></div>';
-  $("seq-paste-replace").onclick = () => finish("replace");
-  $("seq-paste-add").onclick = () => finish("add");
-  $("seq-paste-cancel").onclick = () => { $("seq-paste").innerHTML = ""; report("Pasting cancelled."); };
-}
-
 // ---- To the Script tab ----
 
 function wireCopyToScript() {
@@ -437,14 +326,14 @@ function wireCopyToScript() {
     const seq = current();
     let text;
     try { text = loopedScript(seq, ctx.settings.channels); } catch (e) { return report(`Can't copy: ${e.message}.`, { error: true }); }
-    if (!putScript(text)) return report("Not copied: the Script tab's script was kept.");
+    if (!ctx.putScript(text)) return report("Not copied: the Script tab's script was kept.");
     toScript();
     report(`Copied "${seq.name}" to the Script tab as a script that plays it over and over. Upload it there, and tick ` +
       "\"Run the script when the Maestro starts up\" to play it without a computer.", { ok: true });
   };
   $("seq-all-to-script").onclick = () => {
-    const { text, names } = sequenceSubroutines(sequences, ctx.settings.channels, editorScript());
-    putScript(text, { append: true });
+    const { text, names } = sequenceSubroutines(sequences, ctx.settings.channels, ctx.editorScript());
+    ctx.putScript(text, { append: true });
     toScript();
     report(`Added ${names.length} subroutine(s) to the end of the Script tab's script, each playing one sequence once: ` +
       `${names.join(", ")}. Call them from the script's own code, or start one with Start from.`, { ok: true });
@@ -473,30 +362,20 @@ function wireLoadAndSave() {
     const notes = [...parsed.warnings];
     if (parsed.fromSettingsFile) notes.unshift("This is a Control Center settings file; only its sequences are used.");
     const loaded = fitToChannels(parsed.sequences, ctx.settings.channels.length, notes);
-    fitToLimits(loaded, notes);
+    fitToLimits(loaded, ctx.settings.channels, notes);
     if (!loaded.length) return report(`${file.name} has no sequences.`, { error: true });
-    pendingLoad = { file: file.name, sequences: loaded, notes };
-    if (!sequences.length) return finishLoad("replace");
-    showLoadChoice();
+    const load = { file: file.name, sequences: loaded, notes };
+    if (!sequences.length) return finishLoad("replace", load);
+    // The file's sequences replace this Maestro's or are added after them; the person chooses.
+    askChoice($("seq-load-choice"),
+      `<p><b>${esc(file.name)}</b> has ${loaded.length} sequence(s): ${loaded.map(s => `"${esc(s.name)}"`).join(", ")}.</p>`,
+      notes, [[`Replace the ${sequences.length} sequence(s) here`, () => finishLoad("replace", load)],
+        ["Add them", () => finishLoad("add", load)]],
+      () => report("Loading cancelled."));
   };
 }
 
-// The file's sequences replace this Maestro's or are added after them; the person chooses.
-function showLoadChoice() {
-  const { file, sequences: loaded, notes } = pendingLoad;
-  $("seq-load-choice").innerHTML = '<div class="import-preview">' +
-    `<p><b>${esc(file)}</b> has ${loaded.length} sequence(s): ${loaded.map(s => `"${esc(s.name)}"`).join(", ")}.</p>` +
-    (notes.length ? "<ul>" + notes.map(n => `<li>${esc(n)}</li>`).join("") + "</ul>" : "") +
-    `<p><button id="seq-load-replace">Replace the ${sequences.length} sequence(s) here</button> ` +
-    '<button id="seq-load-add">Add them</button> <button id="seq-load-cancel">Cancel</button></p></div>';
-  $("seq-load-replace").onclick = () => finishLoad("replace");
-  $("seq-load-add").onclick = () => finishLoad("add");
-  $("seq-load-cancel").onclick = () => { pendingLoad = null; $("seq-load-choice").innerHTML = ""; report("Loading cancelled."); };
-}
-
-function finishLoad(how) {
-  const { file, sequences: loaded, notes } = pendingLoad;
-  pendingLoad = null;
+function finishLoad(how, { file, sequences: loaded, notes }) {
   if (how === "replace") {
     sequences = loaded;
     selected = 0;
