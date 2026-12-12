@@ -69,7 +69,8 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     neutral, range, speed and accel, and each output's home (low, no change
     or high). Reinitializing turns every servo and output off for a moment;
     the page then sends each one back to its target, except a channel whose
-    mode changed.
+    mode changed. When the script runs at startup, reinitializing starts it,
+    so the page leaves the targets to the script and sends none back.
 
   Input channels show their analog reading, or high or low on the Mini
   Maestros' digital-only inputs (channel 12 and up on the Mini 18 and 24).
@@ -100,6 +101,15 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     `<MaestroSequences>` root so Control Center can't mistake it for a
     settings file. Loading also accepts a Control Center settings file and
     takes only its sequences, replacing the ones here or adding to them.
+  - **Copy frames** and **Paste frames** move frames through the clipboard
+    as Control Center's Copy Frame and Paste Frame do: one line per frame, its
+    name, duration (ms) and each channel's target in quarter-µs, separated by
+    tabs (Pololu's SDK, `Frame.copyToClipboard`). A spreadsheet pastes that as
+    rows, so frames can be edited there and copied back; frames copied in
+    Control Center paste here too, fitted to this Maestro's channels and
+    limits. Pasted frames replace the sequence's frames or go after them. If
+    the browser won't let the page use the clipboard, a box shows the frames
+    to copy, or takes the paste.
   - Saving settings, disconnecting or unplugging stops playback; each channel
     stays at its last target.
   - **Copy sequence to script** and **Copy all sequences to script** turn
@@ -148,7 +158,9 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
   the browser's XML parser, so it isn't tested), sequence playback, replays of
   every transfer captured from a real Mini 18 (`tests/fixtures/mini18-capture.json`:
   settings and status read, a script uploaded and run, its stacks and a
-  moving servo read back), the docs' command table, build info, script
+  moving servo read back; `mini18-stepping.json`: a script stepped one
+  instruction at a time, and run at startup across a power cycle), the docs'
+  command table, build info, script
   files, the samples, scripts made from sequences, and the stack column: its
   whole output for
   every sample, Pololu's examples and the scripts in
@@ -221,8 +233,12 @@ What the app can't do, and why.
     sent set-target commands out of TX, wired back to RX, and the board
     carried them out: `samples/mini/07-serial-loopback.txt`), and nested
     subroutine calls, whose stack and call stack read back as expected
-    (`tests/fixtures/mini18-capture.json`). Stepping, starting at a
-    subroutine and run at startup haven't been tried on a Mini.
+    (`tests/fixtures/mini18-capture.json`), and starting at a subroutine,
+    with and without a number on the stack (`red_on`, `red_off` and `blink`
+    in `samples/09-red-led-from-usb.txt`), and stepping (one instruction
+    per step, as the listing says) and run at startup (the script started by
+    itself after the board was unplugged and plugged back in), both in
+    `tests/fixtures/mini18-stepping.json`.
   - Pololu's compiler (Bytecode.dll in the SDK) is closed source and the
     bytecode isn't published; running the DLL on test scripts mapped the
     encoding
@@ -385,9 +401,6 @@ GitHub. A copy run from `web/` has no `version.txt` and shows **local build**.
   and can't be turned off. Either show the column some other way (below the
   editor, or over it on demand), or keep its checkbox and let it turn the
   warnings off too.
-- Frames as tab-separated text: copy a sequence's frames to the clipboard and
-  paste them back, as Control Center does, so frames can be edited in a
-  spreadsheet and moved between sequences.
 - Mini Maestros: try a Mini 12 and a Mini 24.
 - Publish automatically on merge to main (a GitHub Actions workflow), instead
   of running `tools/publish-pages.sh` by hand.

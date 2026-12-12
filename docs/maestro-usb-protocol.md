@@ -61,6 +61,9 @@ REINITIALIZE turns servo pulses off (measured: channel 0 had target 6000 and
 read 0 afterward, with no setting changed; only channel 0 was read). The page
 assumes every channel does the same, so after saving it sends each servo and
 output that was on back to its target, except a channel whose mode changed.
+When SCRIPT_DONE is 0 (run at startup), REINITIALIZE also starts the script
+from the beginning (measured on the Mini 18), and the script sets its own
+targets at once, so the page sends none back: they'd undo the script's.
 
 ## Parameters
 

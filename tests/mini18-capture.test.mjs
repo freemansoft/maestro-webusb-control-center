@@ -1,5 +1,6 @@
 // Plays back every USB transfer captured between the page and a real Mini Maestro 18
-// (tests/fixtures/mini18-capture.json) through web/maestro.js: the replay device fails a test
+// (tests/fixtures/mini18-capture.json, and mini18-stepping.json for stepping and run at
+// startup) through web/maestro.js: the replay device fails a test
 // if the code sends anything the board wasn't sent, so these check both what the code sends
 // and how it decodes the board's real replies. Also checks the fake Mini (fake-maestro.mjs)
 // against the same replies.
@@ -10,15 +11,17 @@ import { readFileSync } from "node:fs";
 import { compileScript } from "../web/script-compiler.js";
 import { replayDevice, fakeMini, connect } from "./fake-maestro.mjs";
 
-const capture = JSON.parse(readFileSync(new URL("./fixtures/mini18-capture.json", import.meta.url), "utf8"));
-const steps = (...names) => capture.transfers.filter((t) => names.includes(t.step));
+const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
+const capture = fixture("mini18-capture.json");
+const stepping = fixture("mini18-stepping.json");
 const reply = (step, request) => capture.transfers.find((t) => t.step === step && t.in === request).reply;
 
-// A Maestro whose device replays the given steps; check device.done afterwards.
-function replaying(...names) {
-  const device = replayDevice(steps(...names));
+// A Maestro whose device replays the given steps of a capture; check device.done afterwards.
+function replayingFrom(cap, ...names) {
+  const device = replayDevice(cap.transfers.filter((t) => names.includes(t.step)));
   return { device, maestro: connect(device) };
 }
+const replaying = (...names) => replayingFrom(capture, ...names);
 
 // What the status of each step during the run decodes to.
 async function statusAt(step) {
@@ -115,4 +118,68 @@ test("the fake Mini's status replies have the real board's lengths and layout", 
 test("the replay device refuses a request the board wasn't sent", async () => {
   const { maestro } = replaying("getVariables-idle");
   await assert.rejects(maestro.restartScript(), /transfer 0 \(getVariables-idle\): sent out 0xa5 0 0 , captured in 0x83 0 0 8/);
+});
+
+// Stepping and run at startup (mini18-stepping.json): a script uploaded with run at startup off,
+// stepped from the start, then set to run at startup and the board unplugged and plugged back in.
+const brief = (v) => ({ pc: v.programCounter, stack: v.stack, done: v.scriptDone, ch3: v.channels[3].target });
+
+test("each step runs exactly one instruction on the board, then stops", async () => {
+  const compiled = compileScript(stepping.script, { mini: true });
+  assert.equal(compiled.crc, 0x2ede);
+  // Where each instruction starts: 10 20 (a two-number literal), plus, 5, times, 4000 3, servo,
+  // and the begin…repeat jump at 15, which jumps to itself.
+  assert.deepEqual(compiled.lines.map(([, at]) => at), [0, 4, 5, 7, 8, 14, 15]);
+  const names = ["connect", "uploadStepScript", "getVariables-after-upload"];
+  for (let i = 1; i <= 7; i++) names.push(`step${i}`, `getVariables-step${i}`);
+  const { device, maestro } = replayingFrom(stepping, ...names);
+  await maestro.connect();
+  await maestro.uploadScript(compiled);
+  // Run at startup is off, so the uploaded script waits at its start.
+  assert.deepEqual(brief(await maestro.getVariables()), { pc: 0, stack: [], done: true, ch3: 0 });
+  const seen = [];
+  for (let i = 1; i <= 7; i++) {
+    await maestro.stepScript();
+    seen.push(brief(await maestro.getVariables()));
+  }
+  assert.ok(device.done);
+  assert.deepEqual(seen, [
+    { pc: 4, stack: [10, 20], done: true, ch3: 0 },
+    { pc: 5, stack: [30], done: true, ch3: 0 },
+    { pc: 7, stack: [30, 5], done: true, ch3: 0 },
+    { pc: 8, stack: [150], done: true, ch3: 0 },
+    { pc: 14, stack: [150, 4000, 3], done: true, ch3: 0 },
+    { pc: 15, stack: [150], done: true, ch3: 4000 },
+    { pc: 15, stack: [150], done: true, ch3: 4000 },
+  ]);
+});
+
+test("run at startup: saving it starts the script, and the board runs it again after a power cycle", async () => {
+  {
+    // When this was captured the page sent channel 3 back to 4000 after saving, over the target
+    // the script had just set (the same 4000 here; with servo power on, the servo was seen to
+    // stay where the page put it). It no longer sends targets back when the script runs at
+    // startup, so that transfer is left out.
+    const transfers = stepping.transfers.filter((t) => ["connect", "readSettings", "startupOn", "getVariables-startup-on"].includes(t.step)
+      && !(t.step === "startupOn" && t.out === 0x85));
+    const device = replayDevice(transfers), maestro = connect(device);
+    await maestro.connect();
+    assert.equal((await maestro.readSettings()).scriptDone, true);
+    await maestro.saveScriptRunsAtStartup(true);   // reinitializes, which starts the script
+    assert.deepEqual(brief(await maestro.getVariables()), { pc: 15, stack: [150], done: false, ch3: 4000 });
+    assert.ok(device.done);
+  }
+  // Unplugged and plugged back in: the script is already running, from the start, with nothing sent.
+  const { device, maestro } = replayingFrom(stepping, "reconnect", "getVariables-after-powerup", "readSettings-after-powerup",
+    "startupOff", "getVariables-startup-off", "ch3-off", "getVariables-end");
+  await maestro.connect();
+  assert.deepEqual(brief(await maestro.getVariables()), { pc: 15, stack: [150], done: false, ch3: 4000 });
+  const s = await maestro.readSettings();
+  assert.deepEqual([s.scriptDone, s.scriptCrc], [false, 0x2ede]);
+  // Turning it off reinitializes too: the script stops back at its start, stacks cleared.
+  await maestro.saveScriptRunsAtStartup(false);
+  assert.deepEqual(brief(await maestro.getVariables()), { pc: 0, stack: [], done: true, ch3: 4000 });
+  await maestro.setTargetSoon(3, 0);
+  assert.deepEqual(brief(await maestro.getVariables()), { pc: 0, stack: [], done: true, ch3: 0 });
+  assert.ok(device.done);
 });
