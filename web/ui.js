@@ -1,6 +1,7 @@
 // Small helpers shared by the page's panels.
 
 import { USER_GUIDE, isDetectBaud } from "./maestro.js";
+import { ICONS, glyphs } from "./icons.js";
 
 export const $ = (id) => document.getElementById(id);
 
@@ -87,3 +88,9 @@ export function table(headers, rows, { id = "" } = {}) {
   return `<div class="table-wrap"><table${id ? ` id="${id}"` : ""}><tr>` + headers.map(h => `<th>${h}</th>`).join("") + "</tr>" +
     rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("") + "</table></div>";
 }
+
+// A file chooser drawn as a button with an open-folder icon: the browser's own "Choose file /
+// No file chosen" box is hidden but still takes focus, so the keyboard opens it.
+export const filePick = (id, text, accept) =>
+  `<label class="file-pick">${glyphs([ICONS.open])}<span class="label">${text}</span>` +
+  `<input type="file" id="${id}" accept="${accept}"></label>`;

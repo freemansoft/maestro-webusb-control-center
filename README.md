@@ -35,7 +35,9 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     an experimental static stack analysis: what's on the stack after each
     line, worked out without running the script (no USB or page code);
   - `ui.js`: small helpers the panels share (reporting failures, the
-    detect-baud warning, help folds, tables, downloads);
+    detect-baud warning, help folds, tables, downloads, file choosers);
+    `icons.js`: the buttons' SVG icons, icon-only buttons and buttons with
+    icons before their text;
   - `build-info.js`: which build is running, from `version.txt`, for the
     status bar;
   - `connection.js`: WebUSB support check, device picker, opening the device,
