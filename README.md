@@ -7,18 +7,25 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
 ## Status
 
 - `web/` is the web app, plain HTML and JavaScript modules with no build step:
-  - `index.html` and `style.css`: the page, with four tabs: **Status**
-    (sliders, output buttons, a Mini's PWM output, live status and the log), **Sequences**,
-    **Script** (the script editor, upload and run) and **Settings** (device,
-    channels and settings files);
+  - `index.html` and `style.css`: the page, with four tabs: **Control**
+    (sliders, output buttons, input readings and a Mini's PWM output, each
+    channel with its live position or state), **Sequences**, **Script** (the
+    script editor, upload and run) and **Settings** (device, channels and
+    settings files, stored on the Maestro). The status bar under the title
+    shows the latest message and, on every tab, whether the script is running
+    and the Maestro's errors; the log is folded under every tab;
   - `app.js`: connecting, the shared status poll, saving and redrawing;
-    `tabs.js`: the tabs;
-  - `device-panel.js`, `channels-panel.js`, `controls-panel.js`,
-    `status-panel.js`: the device settings, the stored channel settings, the
-    servo sliders, output buttons and PWM output, and the live status;
-  - `sequences-panel.js`, `sequence-player.js` and `sequence-file.js`: the
-    Sequences tab, playing a sequence from the page, and the sequence data
-    and files (no page code in the last two);
+    `tabs.js`: the tabs. Panels don't import each other: what one needs
+    from another (stopping playback, putting a script in the editor) is
+    passed to every panel in `ctx` by `app.js`; `device-status.js`: the
+    script and error line in the status bar;
+  - `device-panel.js`, `channels-panel.js`, `controls-panel.js`: the device
+    settings, the stored channel settings, and the Control tab;
+  - `sequences-panel.js`, `sequence-clipboard.js`, `sequence-player.js` and
+    `sequence-file.js`: the Sequences tab, its Copy frames and Paste frames,
+    playing a sequence from the page, and the sequence data, files and
+    fitting to a Maestro's channels and limits (no page code in the last
+    two);
   - `file-panel.js` and `settings-file.js`: exporting and importing Pololu
     Maestro Control Center settings files (the page, and the file format with
     no page code); `extras.js` keeps what a file holds that the Maestro doesn't
@@ -35,22 +42,31 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     an experimental static stack analysis: what's on the stack after each
     line, worked out without running the script (no USB or page code);
   - `ui.js`: small helpers the panels share (reporting failures, the
-    detect-baud warning, help folds, tables, downloads);
+    detect-baud warning, help folds, tables, downloads, file choosers, the
+    replace-or-add question when loading or pasting);
+    `icons.js`: the buttons' SVG icons, icon-only buttons and buttons with
+    icons before their text;
   - `build-info.js`: which build is running, from `version.txt`, for the
     status bar;
   - `connection.js`: WebUSB support check, device picker, opening the device,
     noticing an unplug;
-  - `maestro.js`: the Maestro's USB protocol and stored-value encodings, with
-    no page code, including script upload, start, stop, step and restart.
-    Each operation (a save, a status read, slider moves, an upload) runs on
-    its own, never interleaved with another;
+  - `maestro.js`: the Maestro's USB protocol, with no page code, including
+    script upload, start, stop, step and restart. Each operation (a save, a
+    status read, slider moves, an upload) runs on its own, never interleaved
+    with another;
+  - `maestro-settings.js`: what the stored settings mean and the units
+    people edit them in (servo fields, mode settings, target limits, PWM and
+    input units, serial modes), with no USB or page code, for the panels and
+    the settings and sequence files;
   - `models/`: one file per Maestro model with everything that differs
     between them (channels, modes and how they're stored, timing, script
     limits, how status is read, the PWM channel, which inputs are analog, and
     settings only one model has, such as the Mini 24's pull-ups);
-    `models/index.js` finds the model by USB product ID, and
+    `models/index.js` finds the model by USB product ID,
     `models/servo-status.js` decodes the per-channel status record every
-    model shares.
+    model shares, and `models/script-limits.js` holds the script language's
+    limits on the Micro and the Minis, for the models, the compiler and the
+    stack analyzer.
 
   It connects to a Maestro and shows its stored settings and live channel
   status. It writes only when you ask:
@@ -76,8 +92,8 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
   Maestros' digital-only inputs (channel 12 and up on the Mini 18 and 24).
   Wiring a button, switch or pot to an input, and why a button needs a
   pull-up resistor: [docs/wiring-inputs.md](docs/wiring-inputs.md). On
-  a Mini, the Status tab also shows performance flags. While the serial mode
-  is "UART, detect baud rate", the Status, Sequences and Settings tabs warn
+  a Mini, the status bar also shows performance flags. While the serial mode
+  is "UART, detect baud rate", the Control, Sequences and Settings tabs warn
   that the Maestro sends no servo pulses until it receives 0xAA on RX.
 
   Sequences work as in Control Center, and the page plays them, not the
@@ -88,14 +104,14 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
   below min becomes min and one above max becomes max, whether it is typed,
   loaded from a file, or was saved before the limits changed (each change is
   logged). 0 is kept, because it means off.
-  - **Add current as frame** records the Maestro's current targets, set with the Status
+  - **Add current as frame** records the Maestro's current targets, set with the Control
     tab's sliders and output buttons; each frame's targets and duration can
-    also be edited in place, and **Go** sends one frame now.
+    also be edited in place, and its play button sends that one frame now.
   - **Play** sends each frame's targets, then waits its duration, once or in a
     loop. Waits are timed in a worker, which Chrome doesn't slow down the way
     it slows timers on a page in a background tab, so playback should keep
     time while another tab is in front. The Sequences tab shows **playing**
-    while a sequence runs, and the Status tab's sliders follow it.
+    while a sequence runs, and the Control tab's sliders follow it.
   - **Save sequences to file** and **Load sequences from file** use the
     `<Sequences>` element of a Control Center settings file, inside a
     `<MaestroSequences>` root so Control Center can't mistake it for a
@@ -193,7 +209,7 @@ What the app can't do, and why.
   Mini Maestro 18; the 12 and 24 use the same code but haven't been tried, and
   the Settings tab says so when one is connected. The Mini 24's pull-up
   setting hasn't been tried on any board.
-  The Status tab's PWM control works on the Mini 18 (an LED on channel 12
+  The Control tab's PWM control works on the Mini 18 (an LED on channel 12
   dims with the duty). The Maestro can't report its PWM setting, so the
   control always starts off.
 - **Scripts are tested fully on the Micro Maestro 6, and partly on the Mini
@@ -298,21 +314,21 @@ picker, so use Chrome.
 Start a local web server from the repository root:
 
 ```bash
-python3 -m http.server 8770 --bind 127.0.0.1 --directory web
+python3 tools/serve.py
 ```
 
-From any other folder, give the full path to `web/` instead, for example:
-
-```bash
-python3 -m http.server 8770 --bind 127.0.0.1 --directory ~/path/to/maestro-webusb-control-center/web
-```
+It serves `web/` on port 8770 (`--port` picks another), works from any folder
+(`python3 ~/path/to/maestro-webusb-control-center/tools/serve.py`), and tells
+the browser to check every file for changes, so a plain reload always gets the
+current code. `python3 -m http.server 8770 --bind 127.0.0.1 --directory web`
+also works, but then Chrome may keep old copies of some modules after files in
+`web/` change: reload with Cmd+Shift+R (Ctrl+Shift+R on Windows and Linux), or
+a mix of old and new modules can stop the page loading and Connect does nothing.
 
 Open http://localhost:8770/, click **Connect to Maestro**, and pick the
 Maestro in Chrome's device picker. The page loads JavaScript modules, so it has to be
 served over http(s); opening `index.html` as a file doesn't work.
 
-- After changing files in `web/`, reload with Cmd+Shift+R (Ctrl+Shift+R on
-  Windows and Linux) so Chrome doesn't use cached modules.
 - Stop the server with Ctrl+C in its terminal. A page that is already open
   keeps working with what it has loaded, but can't load anything new until
   the server is started again.

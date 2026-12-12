@@ -1,7 +1,7 @@
 """Shared Micro Maestro USB constants and helpers for the Python tools.
 
-The same values are in web/maestro.js and web/models/micro-maestro-6.js; keep them
-in sync. docs/maestro-usb-protocol.md says which were measured and which come from
+The same values are in web/maestro.js, web/maestro-settings.js and
+web/models/micro-maestro-6.js; keep them in sync. docs/maestro-usb-protocol.md says which were measured and which come from
 Pololu's USB SDK.
 """
 
