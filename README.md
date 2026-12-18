@@ -342,6 +342,14 @@ pip install pyusb libusb-package
 python3 tools/maestro_probe.py
 ```
 
+`tools/maestro_bootloader_probe.py` works with any Maestro. It checks whether
+the Maestro's bootloader, which firmware upgrades use, shows up as a serial
+port on this computer and answers. It needs pyserial too
+(`pip install pyserial`). On its own it only lists Pololu devices and serial
+ports. With `--start` it puts the Maestro in its bootloader, sends the
+bootloader's handshake, and leaves the bootloader without erasing anything.
+The script's own notes say what to do if the Maestro doesn't come back.
+
 ## Test hardware
 
 Micro Maestro 6, serial number 00012381, firmware 1.04:

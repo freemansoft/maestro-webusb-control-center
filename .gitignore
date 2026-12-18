@@ -7,3 +7,7 @@ tools/bytecode-reference/bin/
 tools/bytecode-reference/obj/
 tools/bytecode-reference/Bytecode.dll
 tools/bytecode-reference/cases.json
+# Pololu firmware files: not ours to redistribute
+*.pgm
+# Pololu C# sources copied in for reference (tools/bytecode-reference's own .cs files are kept)
+/*.cs
