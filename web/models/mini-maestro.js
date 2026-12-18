@@ -26,11 +26,12 @@ const VARIABLES_BYTES = 8;
 // stale ones).
 const PERFORMANCE_FLAGS = ["advanced update", "basic update", "period"];
 
-export function miniMaestro({ productId, name, channels, pwmChannel, deviceParams = [], tested = false }) {
+export function miniMaestro({ productId, name, channels, pwmChannel, firmware, deviceParams = [], tested = false }) {
   return {
     productId,
     name,
     tested,
+    firmware,                   // Pololu's firmware file name and latest version (user's guide 4.f)
     channels,
     modes: MODE_NAMES,
     // Channels below this one read an analog voltage as Inputs; the rest read only high or

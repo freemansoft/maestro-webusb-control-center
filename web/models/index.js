@@ -4,7 +4,7 @@ import miniMaestro12 from "./mini-maestro-12.js";
 import miniMaestro18 from "./mini-maestro-18.js";
 import miniMaestro24 from "./mini-maestro-24.js";
 
-const MODELS = [microMaestro6, miniMaestro12, miniMaestro18, miniMaestro24];
+export const MODELS = [microMaestro6, miniMaestro12, miniMaestro18, miniMaestro24];
 
 // The model with this product ID, or for an unknown product, just a name to show.
 export function modelFor(productId) {

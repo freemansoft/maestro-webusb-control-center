@@ -14,7 +14,7 @@ export const VENDOR_ID = 0x1ffb;
 const REQUEST = {
   GET_PARAMETER: 0x81, SET_PARAMETER: 0x82, SET_TARGET: 0x85, SET_PWM: 0x8a, REINITIALIZE: 0x90,
   ERASE_SCRIPT: 0xa0, WRITE_SCRIPT: 0xa1, SET_SCRIPT_DONE: 0xa2, RESTART_SCRIPT_AT_SUBROUTINE: 0xa3,
-  RESTART_SCRIPT_AT_SUBROUTINE_WITH_PARAMETER: 0xa4, RESTART_SCRIPT: 0xa5,
+  RESTART_SCRIPT_AT_SUBROUTINE_WITH_PARAMETER: 0xa4, RESTART_SCRIPT: 0xa5, START_BOOTLOADER: 0xff,
 };
 // SET_SCRIPT_DONE's wValue (SDK Usc_protocol.cs).
 const SCRIPT_RUN = 0, SCRIPT_STOP = 1, SCRIPT_STEP = 2;
@@ -163,6 +163,20 @@ export class Maestro {
         await this.#device.claimInterface(this.model.vendorInterface);
         this.log(`claimed interface ${this.model.vendorInterface}; retrying`);
         return this.#getParameter(PARAM.INITIALIZED);
+      }
+    });
+  }
+
+  // START_BOOTLOADER: the Maestro restarts in its bootloader for a firmware upgrade. It goes
+  // away as this USB device and comes back as a different one, with a serial port (measured on
+  // the Mini 18). If the transfer fails because it restarted first, that's logged, not thrown.
+  startBootloader() {
+    this.#pendingTargets.clear();
+    return this.#run(async () => {
+      try {
+        await this.#out(REQUEST.START_BOOTLOADER);
+      } catch (e) {
+        this.log(`START_BOOTLOADER ended with ${e.message ?? e} (the Maestro may restart before answering)`);
       }
     });
   }

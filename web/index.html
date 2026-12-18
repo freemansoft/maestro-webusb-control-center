@@ -96,6 +96,26 @@ period. Range's meaning and limits are from Pololu's USB SDK.</p>
 </details>
 </template>
 
-<script type="module" src="app.js"></script>
+<!-- If the page's modules don't load, the page never starts and Connect does nothing. In
+     Chrome a module request has failed with ERR_CONNECTION_RESET from the dev server, and a
+     reload fixed it. So a failed load (the error event) reloads the page once by itself; if it
+     fails again, or the page still hasn't started after 8 seconds, the status bar says so and
+     offers Reload. The module sets window.appStarted once it has started. -->
+<script>
+function pageLoadFailed(retry) {
+  if (window.appStarted) return;
+  if (retry && !sessionStorage.getItem("page-load-retried")) {
+    sessionStorage.setItem("page-load-retried", "1");
+    location.reload();
+    return;
+  }
+  document.getElementById("status").classList.add("bad");
+  document.getElementById("status-text").innerHTML = "The page didn't finish loading: part of it never arrived. " +
+    '<button id="reload-page" class="slim">Reload</button>';
+  document.getElementById("reload-page").onclick = () => location.reload();
+}
+setTimeout(() => pageLoadFailed(false), 8000);
+</script>
+<script type="module" src="app.js" onerror="pageLoadFailed(true)"></script>
 </body>
 </html>

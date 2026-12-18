@@ -58,6 +58,17 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
     people edit them in (servo fields, mode settings, target limits, PWM and
     input units, serial modes), with no USB or page code, for the panels and
     the settings and sequence files;
+  - `firmware.html` and `firmware-page.js`: the firmware upgrade page
+    (experimental). Its steps unlock one at a time: connect, save the
+    settings, choose a firmware file that checks out, confirm it's safe, type
+    the Maestro's name. Then it restarts the Maestro in its bootloader,
+    connects to the bootloader's serial port, erases, installs and shows the
+    new version. `firmware-file.js` checks Pololu's firmware files (no USB or
+    page code); `bootloader.js` speaks the bootloader's serial protocol over
+    Web Serial (no page code); `firmware-steps.js` has the page's decisions
+    and text (which steps are unlocked, the port checks, the result; no page
+    code); `firmware-panel.js` is the Settings tab's
+    Firmware fold, which links to the page;
   - `models/`: one file per Maestro model with everything that differs
     between them (channels, modes and how they're stored, timing, script
     limits, how status is read, the PWM channel, which inputs are analog, and
@@ -175,7 +186,10 @@ been tried on boards; the Mini Maestro 12 and 24 use the same code but haven't.
   every transfer captured from a real Mini 18 (`tests/fixtures/mini18-capture.json`:
   settings and status read, a script uploaded and run, its stacks and a
   moving servo read back; `mini18-stepping.json`: a script stepped one
-  instruction at a time, and run at startup across a power cycle), the docs'
+  instruction at a time, and run at startup across a power cycle), firmware
+  files (and Pololu's own, if they're in the repository root), the
+  bootloader's protocol against a fake bootloader, the firmware page's steps
+  and text and the Settings tab's Firmware fold, the docs'
   command table, build info, script
   files, the samples, scripts made from sequences, and the stack column: its
   whole output for
@@ -299,9 +313,16 @@ What the app can't do, and why.
   `<Channels>` timing attributes differ too (ServosAvailable and ServoPeriod
   on the Micro, MiniMaestroServoPeriod and ServoMultiplier on a Mini), and the
   file is refused until they match the board.
-- **No firmware upgrades.** Upgrading uses the Maestro's bootloader, a
-  separate USB mode whose protocol isn't in Pololu's USB SDK. Use Pololu's
-  Control Center for that.
+- **Firmware upgrades are experimental.** `firmware.html` upgrades a
+  Maestro's firmware from a file downloaded from Pololu. It needs Web Serial
+  as well as WebUSB (Chrome or Edge on a computer), because the bootloader is
+  a serial port. On macOS it has upgraded the Mini 18 below from 1.02 to
+  1.03, and reinstalled 1.04 on the Micro below twice. The Mini 12 and 24
+  haven't been tried. It
+  follows Pololu's `FirmwareUpgrade.cs` and is tested against a fake
+  bootloader. The Settings
+  tab's Firmware fold links to it. Pololu's Control Center on Windows or Linux
+  is the proven way.
 - **Native USB only.** The app doesn't use the Maestro's serial ports (Command
   Port and TTL Port), so it can't send serial commands or act as a terminal.
 
@@ -352,7 +373,8 @@ The script's own notes say what to do if the Maestro doesn't come back.
 
 ## Test hardware
 
-Micro Maestro 6, serial number 00012381, firmware 1.04:
+Micro Maestro 6, serial number 00012381, firmware 1.04 (reinstalled twice
+with the firmware page on 2026-12-18):
 
 - Servos on channels 0 and 1, a potentiometer on channel 4, and a wire from
   channel 5's signal pin to channel 3's signal pin to check outputs (channels
@@ -371,7 +393,8 @@ Micro Maestro 6, serial number 00012381, firmware 1.04:
   script like `samples/03d-pot-follow-gently.txt`), and leave "run at startup"
   off while testing.
 
-Mini Maestro 18, serial number 00516883, firmware 1.02, at factory settings when
+Mini Maestro 18, serial number 00516883, firmware 1.02 (upgraded to 1.03 with
+the firmware page on 2026-12-18; the measurements were made on 1.02), at factory settings when
 first connected (every channel Servo, 20 ms period, serial mode UART detect baud
 rate, in which it sends no servo pulses until it receives 0xAA on RX: set it to
 USB Dual Port for servos to move):
