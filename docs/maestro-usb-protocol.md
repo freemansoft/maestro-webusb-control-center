@@ -249,6 +249,49 @@ Error bits (SDK): 0 serial signal, 1 overrun, 2 buffer full, 3 CRC,
 4 protocol, 5 timeout, 6 script stack, 7 script call stack, 8 script
 program counter.
 
+## Firmware upgrades
+
+The page doesn't upgrade firmware. These notes are for anyone adding it.
+
+Pololu's firmware files, latest versions:
+
+| File | Maestro | Version | Flash written |
+| --- | --- | --- | --- |
+| `usc02a_v1.04.pgm` | Micro Maestro 6 | 1.04 | `0x1000`–`0x3FFF` |
+| `usc03a_v1.03.pgm` | Mini Maestro 12 | 1.03 | `0x2000`–`0x7Fxx` |
+| `usc03b_v1.03.pgm` | Mini Maestro 18 | 1.03 | `0x2000`–`0x7Fxx` |
+| `usc03c_v1.03.pgm` | Mini Maestro 24 | 1.03 | `0x2000`–`0x7Fxx` |
+
+They're Pololu's to distribute, not this repository's: `.gitignore` keeps
+`*.pgm` out.
+
+- **Format.** Each file is Intel HEX text with CRLF line ends: 16-byte data
+  records with valid checksums, ending in the end-of-file record
+  `:00000001FF`.
+- **Encrypted.** The data bytes are encrypted: 7.99 bits of entropy per
+  byte, and none of the `0xFF` padding or repeated instructions real PIC code
+  has. The bootloader decrypts them, so a program can't read or change the
+  firmware.
+- **A header record.** Each file starts with a 16-byte record at address
+  `0xFFFF`, which isn't flash. Its purpose is unknown; a key ID or a starting
+  value for the decryption is a guess.
+- **Flash ranges.** They imply a 4 KB bootloader on the Micro and an 8 KB one
+  on the Minis, below the ranges in the table.
+
+How Pololu's `FirmwareUpgrade.cs` sends a file:
+
+1. **Find the port.** The Maestro must already be in its bootloader. It then
+   shows up as a separate USB device with a serial port. START_BOOTLOADER
+   (`0xFF`) is the request that puts it there (SDK). The bootloader's USB
+   product IDs aren't known.
+2. **Handshake.** Send `fwbootload`; the bootloader echoes it upper case,
+   `FWBOOTLOAD`.
+3. **Erase.** Send `s` to erase the old firmware; the reply is `S`.
+4. **Upload.** Send the file's text unchanged, 1000 bytes at a time. Bytes
+   the bootloader sends back meanwhile are thrown away.
+5. **Check.** After 100 ms, the last byte received must be `|`.
+6. **Finish.** Send `*` to leave the bootloader.
+
 ## Things seen on the Micro test board
 
 - Once, every request (including standard GET_STATUS) stalled until the
