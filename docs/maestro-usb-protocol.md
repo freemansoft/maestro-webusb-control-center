@@ -52,7 +52,7 @@ Marks used below:
 | REINITIALIZE | `0x90` | out | 0 | 0 | none; apply settings (measured) |
 | ERASE_SCRIPT / WRITE_SCRIPT / SET_SCRIPT_DONE | `0xA0`–`0xA2` | out | | | script upload, 16-byte blocks (SDK; measured on the Micro 6 and Mini 18); details in [maestro-script-bytecode.md](maestro-script-bytecode.md#uploading-from-the-sdks-uscscs) |
 | RESTART_SCRIPT_AT_SUBROUTINE (with parameter) / RESTART_SCRIPT | `0xA3`–`0xA5` | out | | | (SDK; measured on the Micro 6); same |
-| START_BOOTLOADER | `0xFF` | out | 0 | 0 | none; the Maestro restarts in its bootloader (SDK). Only `tools/maestro_bootloader_probe.py` sends it |
+| START_BOOTLOADER | `0xFF` | out | 0 | 0 | none; the Maestro restarts in its bootloader (SDK; measured on the Mini 18). Sent only by the firmware page and `tools/maestro_bootloader_probe.py` |
 
 The SDK reinitializes after every settings change (about 50 ms wait; 1500 ms
 after restoring defaults).
@@ -251,7 +251,8 @@ program counter.
 
 ## Firmware upgrades
 
-The page doesn't upgrade firmware. These notes are for anyone adding it.
+The firmware page (`web/firmware.html`, experimental) follows these notes: `web/firmware-file.js`
+checks the files, and `web/bootloader.js` speaks the bootloader's protocol.
 
 Pololu's firmware files, latest versions:
 
@@ -292,7 +293,11 @@ How Pololu's `FirmwareUpgrade.cs` sends a file:
 3. **Erase.** Send `s` to erase the old firmware; the reply is `S`.
 4. **Upload.** Send the file's text unchanged, 1000 bytes at a time. Bytes
    the bootloader sends back meanwhile are thrown away.
-5. **Check.** After 100 ms, the last byte received must be `|`.
+5. **Check.** After 100 ms, the last byte received must be `|`. If it isn't,
+   the next byte must be. Over Web Serial, the Mini 18's bootloader was still
+   sending `.` (0x2E) after the last piece had been sent (measured). So the
+   firmware page reads through any `.` until the `|`, and treats anything else
+   as an error.
 6. **Finish.** Send `*` to leave the bootloader.
 
 Measured on the Mini Maestro 18 (firmware 1.02) on macOS, with
@@ -313,6 +318,31 @@ Measured on the Mini Maestro 18 (firmware 1.02) on macOS, with
 - **Leaving without erasing.** Sending `*` straight after the handshake leaves
   the bootloader. The Maestro came back on its old firmware (1.02) with
   nothing unplugged.
+- **A whole upgrade** (2026-12-18, the firmware page in Chrome on macOS). The
+  Mini 18 went from 1.02 to 1.03 with `usc03b_v1.03.pgm`:
+  - The first try erased and sent the whole file, then stopped: the page
+    expected `|` straight after the upload, and the bootloader sent `.`.
+  - The Maestro stayed in its bootloader. From there, the page's "already in
+    bootloader mode" path erased and installed again, and it came back
+    reporting 1.03.
+  - As Pololu says, the upgrade reset the settings to their defaults: the
+    serial mode came back as UART, detect baud rate.
+- **Reinstalling 1.04 on the Micro Maestro 6** (2026-12-18, the firmware page
+  in Chrome on macOS, `usc02a_v1.04.pgm`). It worked twice. The Micro
+  bootloader's USB ID wasn't recorded.
+  - After the first reinstall the Micro didn't come back. It blinked, but
+    macOS saw nothing on USB. Pololu's bootloader reset (shorting the pads)
+    gave the green double-blink, but still nothing on USB, with two cables.
+  - The cause was the USB hub between the Mac and the Maestro. The known-good
+    Mini 18 wasn't seen on it either. `ioreg -w0 -r -c AppleUSBHostPort -l`
+    showed the hub port with 185 connects and 171 enumeration failures
+    (`kPortStatEnumerationFailureCount`). Unplugging the hub from the Mac and
+    plugging it back in fixed it: the Micro was on 1.04 and working.
+  - The hub probably got stuck from many plug and unplug cycles that day,
+    and from the Maestro dropping off USB at random earlier (see below).
+  - So when a Maestro doesn't come back after an upgrade, try another board
+    or reset the hub before deciding the Maestro is broken. A stuck hub looks
+    the same as a dead board: the LEDs are on and nothing is on USB.
 
 ## Things seen on the Micro test board
 

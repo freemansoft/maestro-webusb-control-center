@@ -46,22 +46,23 @@ function differences(a, b, model) {
   return rows;
 }
 
+// Read the Maestro's settings and hand them to the browser to save as a settings file, with
+// the names, sequences and script this browser keeps. Returns what was saved, to report. The
+// firmware page uses this too, before an upgrade resets every setting.
+export async function exportSettingsFile(maestro) {
+  const stored = await maestro.readSettings();
+  const extras = loadExtras(maestro.serialNumber);
+  const text = serializeSettingsFile(settingsFromMaestro(stored, extras),
+    { periodMs: maestro.model.timing.periodMs(stored.device.timing) });
+  download(text, `maestro_${maestro.serialNumber}_settings.xml`);
+  return extras.script === undefined
+    ? "Settings file exported. It has no script, because the Maestro can't give its script back; " +
+      "applying this file in Control Center could replace the Maestro's script with an empty one."
+    : "Settings file exported, with the names and sequences, and the script from the Script tab.";
+}
+
 export function wire({ maestro, save }) {
-  $("file-export").onclick = async () => {
-    try {
-      const stored = await maestro.readSettings();
-      const extras = loadExtras(maestro.serialNumber);
-      const text = serializeSettingsFile(settingsFromMaestro(stored, extras),
-        { periodMs: maestro.model.timing.periodMs(stored.device.timing) });
-      download(text, `maestro_${maestro.serialNumber}_settings.xml`);
-      report(extras.script === undefined
-        ? "Settings file exported. It has no script, because the Maestro can't give its script back; " +
-          "applying this file in Control Center could replace the Maestro's script with an empty one."
-        : "Settings file exported, with the names and sequences, and the script from the Script tab.", { ok: true });
-    } catch (e) {
-      failed("export")(e);
-    }
-  };
+  $("file-export").onclick = () => exportSettingsFile(maestro).then(msg => report(msg, { ok: true }), failed("export"));
 
   $("file-import").onchange = async (event) => {
     const file = event.target.files[0];

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maestro firmware upgrade</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- The steps unlock one at a time; firmware-page.js keeps them in step with what's been done. -->
+<header><h1>Maestro firmware upgrade</h1>
+<div class="connect-bar">
+<span id="support"></span>
+<a class="header-link" href="./#settings">Back to the control center</a>
+</div>
+</header>
+<div id="status"><span id="status-text" role="status" aria-live="polite">Not connected</span><span id="build" class="build"></span></div>
+<main>
+
+<div class="callout danger">
+<p><b>Most people never need this page.</b> Upgrade only for a fix you need: what each version
+changed is under <b>Firmware versions</b> below.</p>
+<ul>
+<li>Upgrading <b>erases the Maestro's firmware</b> and <b>resets every setting to its default</b>
+(Pololu's user's guide, 4.f).</li>
+<li>If the upgrade stops part way, the Maestro does nothing until it's upgraded again, from this page
+or from Pololu's Control Center on Windows or Linux.</li>
+<li><b>Experimental.</b> On macOS in Chrome, this page has upgraded a Mini Maestro 18 from 1.02 to
+1.03 and reinstalled 1.04 on a Micro Maestro 6. It follows Pololu's own upgrade program, but hasn't
+been tried on a Mini Maestro 12 or 24, or on Windows or Linux.</li>
+</ul>
+</div>
+
+<details class="help"><summary>Firmware versions</summary><div id="fw-releases"></div></details>
+
+<ol class="fw-steps">
+<li id="step-connect">
+<h2>Connect to the Maestro</h2>
+<p class="note">Disconnect it in any other tab of this app first.</p>
+<p class="button-row"><button id="fw-connect">Connect to Maestro</button></p>
+<p id="fw-identity"></p>
+<details class="help" id="fw-recovery"><summary>My Maestro is already in bootloader mode</summary>
+<p class="note">After an upgrade that stopped part way, or a hard bootloader reset (user's guide 4.f.1),
+the Maestro's green LED double-blinks and it doesn't show up as a Maestro. Choose which Maestro it is:
+this page can't tell, and another Maestro's firmware leaves it unusable.</p>
+<p class="button-row"><select id="fw-model" aria-label="Which Maestro it is"></select>
+<button id="fw-recover" class="slim">Use this Maestro</button></p>
+</details>
+</li>
+
+<li id="step-save">
+<h2>Save its settings</h2>
+<p class="note">The upgrade resets every setting to its default. Save them to a file now. Afterwards,
+load the file back with <b>Import settings file</b> on the control center's Settings tab.</p>
+<p class="button-row"><button id="fw-save">Save settings file</button></p>
+<p id="fw-saved" class="note"></p>
+</li>
+
+<li id="step-file">
+<h2>Choose the firmware file</h2>
+<p class="note">Download the one for this Maestro, <b id="fw-code">…</b>, from
+<a id="fw-guide" target="_blank" rel="noopener">Pololu's user's guide, section 4.f</a>. Keep Pololu's
+file name: it's how this page tells which Maestro a file is for.</p>
+<p class="button-row"><span id="fw-file-pick"></span>
+<label><input type="checkbox" id="fw-reinstall"> Reinstall the same version</label></p>
+<div id="fw-file-result"></div>
+</li>
+
+<li id="step-safe">
+<h2>Make it safe</h2>
+<p class="note">While the Maestro is in its bootloader it sends no servo pulses and drives no outputs:
+servos go limp and outputs float.</p>
+<p><label><input type="checkbox" id="fw-safe-load"> Nothing the servos hold up will fall, and nothing
+on the outputs will do harm.</label></p>
+<p><label><input type="checkbox" id="fw-safe-usb"> The Maestro stays plugged in, on a cable that isn't
+loose, until this page says it's done.</label></p>
+</li>
+
+<li id="step-confirm">
+<h2>Confirm</h2>
+<p class="note">Type the Maestro's name, <b id="fw-name-hint">…</b>, to go on.</p>
+<p class="button-row"><input type="text" id="fw-typed" aria-label="Type the Maestro's name" autocomplete="off" spellcheck="false">
+<button id="fw-start">Restart it in its bootloader</button></p>
+<p class="note">The Maestro disconnects and comes back as its bootloader, its green LED double-blinking.
+Nothing is erased yet.</p>
+</li>
+
+<li id="step-port">
+<h2>Connect to the bootloader</h2>
+<p class="note">Chrome asks for a serial port: choose the one named like
+"Pololu <span class="fw-code">…</span> Bootloader".</p>
+<p class="button-row"><button id="fw-port">Choose the bootloader's serial port</button></p>
+<div id="fw-ready" hidden>
+<p class="ok-text">The bootloader answered. Nothing is erased yet.</p>
+<p class="button-row"><button id="fw-install" class="danger">Erase and install</button>
+<button id="fw-cancel">Cancel: leave the bootloader</button></p>
+</div>
+</li>
+
+<li id="step-install">
+<h2>Install</h2>
+<p><progress id="fw-progress" max="1" value="0"></progress> <span id="fw-progress-text"></span></p>
+<p class="note">Don't unplug the Maestro or close this page.</p>
+</li>
+
+<li id="step-done">
+<h2>Result</h2>
+<div id="fw-result"></div>
+</li>
+</ol>
+
+<details class="log-fold"><summary>Log</summary><pre id="log" role="log"></pre></details>
+</main>
+<!-- If the page's modules don't load, the page never starts and Connect does nothing. In
+     Chrome a module request has failed with ERR_CONNECTION_RESET from the dev server, and a
+     reload fixed it. So a failed load (the error event) reloads the page once by itself; if it
+     fails again, or the page still hasn't started after 8 seconds, the status bar says so and
+     offers Reload. The module sets window.appStarted once it has started. -->
+<script>
+function pageLoadFailed(retry) {
+  if (window.appStarted) return;
+  if (retry && !sessionStorage.getItem("page-load-retried")) {
+    sessionStorage.setItem("page-load-retried", "1");
+    location.reload();
+    return;
+  }
+  document.getElementById("status").classList.add("bad");
+  document.getElementById("status-text").innerHTML = "The page didn't finish loading: part of it never arrived. " +
+    '<button id="reload-page" class="slim">Reload</button>';
+  document.getElementById("reload-page").onclick = () => location.reload();
+}
+setTimeout(() => pageLoadFailed(false), 8000);
+</script>
+<script type="module" src="firmware-page.js" onerror="pageLoadFailed(true)"></script>
+</body>
+</html>

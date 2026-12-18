@@ -7,6 +7,7 @@
 //   Settings   device-panel.js     the Maestro's identity and device settings, with Save
 //              file-panel.js       settings file export and import
 //              channels-panel.js   stored channel settings, with Save
+//              firmware-panel.js   the firmware version, folded; upgrades are on firmware.html
 // A panel has render(ctx) → HTML, wire(ctx), and optionally update(ctx) after each poll,
 // where ctx is {maestro, settings, vars, save} plus LINKS. Panels never import each other:
 // what one needs from another comes through ctx, so each can change on its own.
@@ -18,6 +19,7 @@ import { $, esc, log, report, failed } from "./ui.js";
 import * as devicePanel from "./device-panel.js";
 import * as filePanel from "./file-panel.js";
 import * as channelsPanel from "./channels-panel.js";
+import * as firmwarePanel from "./firmware-panel.js";
 import * as controlsPanel from "./controls-panel.js";
 import * as sequencesPanel from "./sequences-panel.js";
 import * as scriptsPanel from "./scripts-panel.js";
@@ -30,7 +32,7 @@ const TABS = {
   control: [controlsPanel],
   sequences: [sequencesPanel],
   script: [scriptsPanel],
-  settings: [devicePanel, filePanel, channelsPanel],
+  settings: [devicePanel, filePanel, channelsPanel, firmwarePanel],
 };
 const PANELS = Object.values(TABS).flat();
 const PANEL_BOXES = Object.keys(TABS).map(tab => `out-${tab}`);
@@ -201,6 +203,10 @@ $("connect").onclick = async () => {
   report(`connected to ${maestro.model.name}, serial ${maestro.serialNumber}, firmware ${maestro.firmware}`, { ok: true });
   await refreshOrOfferRetry();
 };
+
+// For index.html's check that the page finished loading; a later failed load may retry again.
+window.appStarted = true;
+sessionStorage.removeItem("page-load-retried");
 
 // Disconnecting leaves each servo at its last target, as Pololu's Control Center does.
 // Use "All off" first to stop the pulses.

@@ -17,6 +17,7 @@ export default {
   productId: 0x0089,
   name: "Micro Maestro 6",
   tested: true,
+  firmware: { code: "usc02a", latest: "1.04" },   // Pololu's firmware file name and latest version (user's guide 4.f)
   channels: CHANNELS,
   modes: ["Servo", "Input", "Output"],
   analogInputs: CHANNELS,      // every Input channel reads an analog voltage

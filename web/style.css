@@ -372,3 +372,26 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .warn-text { color: var(--warn); font-weight: 600; }
 #script-source.drop { outline: 3px dashed var(--blue-500); outline-offset: 2px; background: var(--blue-50); }
 #script-upload { margin-right: .75rem; }
+
+/* The firmware upgrade page (firmware.html): steps that unlock one at a time. The current step
+   has a blue edge; a done one gets a tick; a locked one is dimmed. */
+.header-link { color: #fff; font-size: .9rem; }
+.callout.danger { background: #fdf0ef; border-color: #eba59f; border-left-color: var(--bad); }
+.callout.danger ul { margin: .25rem 0; padding-left: 1.25rem; }
+.callout.danger p { margin: .25rem 0; }
+.fw-steps { padding-left: 1.75rem; max-width: 56rem; }
+.fw-steps > li { margin: 0 0 1rem; padding: .1rem 0 .25rem 1rem; border-left: 3px solid var(--line); }
+.fw-steps > li::marker { color: var(--blue-700); font-weight: 600; font-size: 1.1rem; }
+.fw-steps > li.current { border-left-color: var(--blue-600); }
+.fw-steps > li.locked { opacity: .5; }
+.fw-steps > li.done > h2::after { content: " ✓"; color: #14532d; }
+.fw-steps h2 { margin: .25rem 0 .4rem; font-size: 1.1rem; }
+#step-done.locked { display: none; }
+#fw-typed { width: 14rem; }
+#fw-progress { width: min(30rem, 70vw); }
+.fw-version { font-size: 1.4rem; margin: .5rem 0; }
+.ok-text { color: #14532d; font-weight: 600; }
+.fw-next li { margin: .3rem 0; }
+button.danger { background: var(--bad); border-color: var(--bad); }
+button.danger:hover:not(:disabled) { background: #8c1d17; border-color: #8c1d17; }
+.firmware-fold { margin-top: 2rem; }

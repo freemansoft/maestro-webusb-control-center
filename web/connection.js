@@ -15,9 +15,10 @@ export async function chooseMaestro(log) {
   return openMaestro(device, log);
 }
 
-// Open the USBDevice the user picked, wrap it in a Maestro and check it answers. If that check
-// fails, the device is closed again before the error is thrown.
-async function openMaestro(device, log) {
+// Open a USBDevice the user picked (or one the browser already has permission for, from
+// navigator.usb.getDevices()), wrap it in a Maestro and check it answers. If that check fails,
+// the device is closed again before the error is thrown.
+export async function openMaestro(device, log) {
   await device.open();
   try {
     if (device.configuration === null) await device.selectConfiguration(1);
