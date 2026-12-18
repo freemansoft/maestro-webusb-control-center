@@ -52,7 +52,7 @@ Marks used below:
 | REINITIALIZE | `0x90` | out | 0 | 0 | none; apply settings (measured) |
 | ERASE_SCRIPT / WRITE_SCRIPT / SET_SCRIPT_DONE | `0xA0`–`0xA2` | out | | | script upload, 16-byte blocks (SDK; measured on the Micro 6 and Mini 18); details in [maestro-script-bytecode.md](maestro-script-bytecode.md#uploading-from-the-sdks-uscscs) |
 | RESTART_SCRIPT_AT_SUBROUTINE (with parameter) / RESTART_SCRIPT | `0xA3`–`0xA5` | out | | | (SDK; measured on the Micro 6); same |
-| START_BOOTLOADER | `0xFF` | out | | | never send this |
+| START_BOOTLOADER | `0xFF` | out | 0 | 0 | none; the Maestro restarts in its bootloader (SDK). Only `tools/maestro_bootloader_probe.py` sends it |
 
 The SDK reinitializes after every settings change (about 50 ms wait; 1500 ms
 after restoring defaults).
@@ -262,6 +262,9 @@ Pololu's firmware files, latest versions:
 | `usc03b_v1.03.pgm` | Mini Maestro 18 | 1.03 | `0x2000`–`0x7Fxx` |
 | `usc03c_v1.03.pgm` | Mini Maestro 24 | 1.03 | `0x2000`–`0x7Fxx` |
 
+Pololu's user's guide (4.f) says an upgrade resets every setting to its
+default, so save a settings file first.
+
 They're Pololu's to distribute, not this repository's: `.gitignore` keeps
 `*.pgm` out.
 
@@ -283,7 +286,7 @@ How Pololu's `FirmwareUpgrade.cs` sends a file:
 1. **Find the port.** The Maestro must already be in its bootloader. It then
    shows up as a separate USB device with a serial port. START_BOOTLOADER
    (`0xFF`) is the request that puts it there (SDK). The bootloader's USB
-   product IDs aren't known.
+   product IDs aren't known, except the Mini 18's (below).
 2. **Handshake.** Send `fwbootload`; the bootloader echoes it upper case,
    `FWBOOTLOAD`.
 3. **Erase.** Send `s` to erase the old firmware; the reply is `S`.
@@ -291,6 +294,25 @@ How Pololu's `FirmwareUpgrade.cs` sends a file:
    the bootloader sends back meanwhile are thrown away.
 5. **Check.** After 100 ms, the last byte received must be `|`.
 6. **Finish.** Send `*` to leave the bootloader.
+
+Measured on the Mini Maestro 18 (firmware 1.02) on macOS, with
+`tools/maestro_bootloader_probe.py --start`:
+
+- **Entering the bootloader.** START_BOOTLOADER makes the Maestro disconnect.
+  Within 10 s it comes back as a different USB device:
+  - USB `1FFB:008E`, device version 0.01;
+  - product "Pololu usc03b Bootloader", the same serial number as the
+    Maestro (00516883);
+  - only two interfaces, 0 (CDC control) and 1 (CDC data).
+- **Its serial port.** macOS gives it one serial port,
+  `/dev/cu.usbmodem005168831`: the same name the Maestro's Command Port has.
+  The bootloader's serial port works on macOS. Pololu says firmware 1.03 fixed
+  the Maestro's own serial ports on macOS 10.11 and later; on 1.02 they show
+  up, but weren't tried.
+- **The handshake works:** `fwbootload` comes back as `FWBOOTLOAD`.
+- **Leaving without erasing.** Sending `*` straight after the handshake leaves
+  the bootloader. The Maestro came back on its old firmware (1.02) with
+  nothing unplugged.
 
 ## Things seen on the Micro test board
 
